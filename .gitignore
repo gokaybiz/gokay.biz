@@ -10,6 +10,7 @@ dist
 # Node dependencies
 node_modules
 *npm-lock.*
+!pnpm-lock.yaml
 
 # Logs
 logs
