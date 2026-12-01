@@ -1,52 +1,15 @@
 import { Effect } from "effect";
 import { defineEventHandler, getQuery } from "h3";
 import { useRuntimeConfig } from "#imports";
-
 import { createLastfmService } from "~/../server/services/lastfm";
+import { LiveFeedTransport } from "~/../server/services/liveFeedTransport";
+import { emptySongs, presentSongs } from "~/../server/services/liveFeeds";
 
-import type {
-  LastfmTrack,
-  FrequentTrack,
-  LastfmResponse,
-} from "~/types/lastfm";
-
-// Main handler for the API route
 export default defineEventHandler(async (event) => {
-  const query = getQuery(event);
-  const config = useRuntimeConfig();
-
-  // Get username from query or use default from config
-  const username =
-    query.user?.toString() || config.public.lastfmUser || "gokaybiz";
-
-  // Create Last.fm service with config
-  const lastfmService = createLastfmService({
-    apiKey: config.lastfmApiKey as string,
-    user: username,
-  });
-
-  try {
-    // Get the data
-    const result = await Effect.runPromise(
-      lastfmService.getListeningData().pipe(
-        Effect.catch(() => {
-          console.error("Last.fm API request failed");
-          return Effect.succeed({
-            recentTracks: [] as LastfmTrack[],
-            frequentRecent: [] as FrequentTrack[],
-            topMonthly: [] as LastfmTrack[],
-          });
-        }),
-      ),
-    );
-
-    return result;
-  } catch (error) {
-    console.error("Server error:", error);
-    return {
-      recentTracks: [],
-      frequentRecent: [],
-      topMonthly: [],
-    } as LastfmResponse;
-  }
+	const query = getQuery(event);
+	const config = useRuntimeConfig();
+	if (!config.lastfmApiKey) return emptySongs();
+	const username = query.user?.toString() || config.public.lastfmUser || "gokaybiz";
+	const service = createLastfmService({ apiKey: config.lastfmApiKey, user: username });
+	return Effect.runPromise(presentSongs(service.getListeningData()).pipe(Effect.provide(LiveFeedTransport.live)));
 });

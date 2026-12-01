@@ -3,8 +3,8 @@
  */
 export interface VscoMediaImage {
   responsive_url: string;
-  capture_date: number;
-  upload_date: number;
+  capture_date?: number;
+  upload_date?: number;
   is_video?: boolean;
 }
 
@@ -13,7 +13,7 @@ export interface VscoMediaImage {
  */
 export interface VscoMediaItem {
   type: string;
-  image: VscoMediaImage;
+  image?: VscoMediaImage | null;
 }
 
 /**

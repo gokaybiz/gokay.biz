@@ -16,7 +16,7 @@ export interface LastfmArtist {
  * Image from Last.fm API
  */
 export interface LastfmImage {
-  size: "small" | "medium" | "large" | "extralarge";
+  size: "small" | "medium" | "large" | "extralarge" | "mega";
   "#text": string;
 }
 

@@ -1,44 +1,18 @@
 import { Effect } from "effect";
 import type { Context, Config } from "@netlify/functions";
 import { createVscoService } from "@@/server/services/vsco";
-import type { VscoImage } from "~/types/vsco";
-import { createResponse, createCorsHeaders, isValidMethod } from "../utils";
-export const config: Config = {
-  path: "/api/photos",
-};
+import { LiveFeedTransport } from "@@/server/services/liveFeedTransport";
+import { presentPhotos } from "@@/server/services/liveFeeds";
+import { createResponse, isValidMethod } from "../utils";
 
-export default async (req: Request, context: Context) => {
-  // Handle preflight requests
-  if (req.method === "OPTIONS") {
-    return createResponse(null, 200);
-  }
+export const config: Config = { path: "/api/photos" };
 
-  // Only allow GET requests
-  if (!isValidMethod(req.method)) {
-    return createResponse({ error: "Method not allowed" }, 405);
-  }
+export default async (req: Request, _context: Context) => {
+	if (req.method === "OPTIONS") return createResponse(null, 200);
+	if (!isValidMethod(req.method)) return createResponse({ error: "Method not allowed" }, 405);
 
-  try {
-    // Get environment variables from Netlify
-    const username =
-      process.env.NUXT_PUBLIC_VSCO_USER || process.env.VSCO_USER || "gokaybiz";
-
-    const vscoService = createVscoService({
-      username,
-    });
-
-    const result = await Effect.runPromise(
-      vscoService.getImages().pipe(
-        Effect.catch(() => {
-          console.error("VSCO API request failed");
-          return Effect.succeed([] as VscoImage[]);
-        }),
-      ),
-    );
-
-    return createResponse(result, 200);
-  } catch (error) {
-    console.error("Server error:", error);
-    return createResponse([] as VscoImage[], 200);
-  }
+	const username = process.env.NUXT_PUBLIC_VSCO_USER || process.env.VSCO_USER || "gokaybiz";
+	const service = createVscoService({ username });
+	const result = await Effect.runPromise(presentPhotos(service.getImages()).pipe(Effect.provide(LiveFeedTransport.live)), { signal: req.signal });
+	return createResponse(result, 200);
 };

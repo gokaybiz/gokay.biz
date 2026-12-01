@@ -1,30 +1,12 @@
 import { Effect } from "effect";
 import { defineEventHandler } from "h3";
 import { useRuntimeConfig } from "#imports";
-
 import { createVscoService } from "~/../server/services/vsco";
-import type { VscoImage } from "~/types/vsco";
+import { LiveFeedTransport } from "~/../server/services/liveFeedTransport";
+import { presentPhotos } from "~/../server/services/liveFeeds";
 
-const config = useRuntimeConfig();
-const username = config.public.vscoUser ?? "gokaybiz";
-const vscoService = createVscoService({
-  username,
-});
-
-// Main handler
-export default defineEventHandler(async (event) => {
-  try {
-    const result = await Effect.runPromise(
-      vscoService.getImages().pipe(
-        Effect.catch(() => {
-          console.error("VSCO API request failed");
-          return Effect.succeed([] as VscoImage[]);
-        }),
-      ),
-    );
-    return result;
-  } catch (error) {
-    console.error("Server error:", error);
-    return [] as VscoImage[];
-  }
+export default defineEventHandler(async () => {
+	const config = useRuntimeConfig();
+	const service = createVscoService({ username: config.public.vscoUser ?? "gokaybiz" });
+	return Effect.runPromise(presentPhotos(service.getImages()).pipe(Effect.provide(LiveFeedTransport.live)));
 });
