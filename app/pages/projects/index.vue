@@ -2,7 +2,8 @@
 import type { ProjectsCollectionItem } from "@nuxt/content";
 
 import type { ProjectStatus, ProjectLink } from "@/../content.config.ts";
-import { useSeo, useAsyncData, queryCollection } from "#imports";
+import { useSeo, useAsyncData } from "#imports";
+import { useContentData } from "~/composables/useContentData";
 import { computed } from "vue";
 interface ProjectWithComputedData
   extends Omit<ProjectsCollectionItem, "description"> {
@@ -60,9 +61,10 @@ const transformProject = (
 });
 
 // --- data fetching ---
-const { data: projects, status } = await useAsyncData("projects", () => {
-  return queryCollection("projects").order("title", "DESC").all();
-});
+const { projects: readProjects } = useContentData();
+const { data: projects, status } = await useAsyncData("projects", (_nuxtApp, { signal }) =>
+  readProjects(signal),
+);
 
 // --- composables ---
 const shouldShowSkeleton = computed(() => {

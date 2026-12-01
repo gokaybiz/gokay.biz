@@ -1,9 +1,7 @@
 <script setup lang="ts">
-import { useDayjs, useSeo, queryCollection, useAsyncData } from "#imports";
-import type { PostsCollectionItem } from "@nuxt/content";
-import { Effect } from "effect";
+import { useDayjs, useSeo, useAsyncData, useRoute, useRouter } from "#imports";
 import { computed } from "vue";
-import { useRoute, useRouter } from "vue-router";
+import { useContentData } from "~/composables/useContentData";
 
 const route = useRoute();
 const router = useRouter();
@@ -34,45 +32,7 @@ setPageSeo({
     },
 });
 
-class NoPostsError extends Error {
-    readonly _tag = "NoPostsError";
-    constructor() {
-        super("All of posts are already displayed?!");
-    }
-}
-
-const fetchPostsEffect = (
-    page: number,
-    pageSize: number,
-): Effect.Effect<
-    {
-        items: PostsCollectionItem[];
-        total: number;
-    },
-    Error
-> => {
-    const skip = (page - 1) * pageSize;
-
-    return Effect.tryPromise({
-        try: async () => {
-            const [items, total] = await Promise.all([
-                queryCollection("posts")
-                    .order("updatedAt", "DESC")
-                    .order("createdAt", "DESC")
-                    .limit(pageSize)
-                    .skip(skip)
-                    .all(),
-                queryCollection("posts").count(),
-            ]);
-            if (items.length === 0) throw new NoPostsError();
-            return { items, total };
-        },
-        catch: (error) =>
-            error instanceof NoPostsError
-                ? error
-                : new Error(`Error fetching posts: ${String(error)}`),
-    });
-};
+const { postsPage } = useContentData();
 
 //Pagination stuff
 const currentPage = computed(() => {
@@ -87,10 +47,7 @@ const {
     status,
 } = await useAsyncData(
     "posts-page",
-    async () =>
-        await Effect.runPromise(
-            fetchPostsEffect(currentPage.value, postsPerPage),
-        ),
+    (_nuxtApp, { signal }) => postsPage(currentPage.value, postsPerPage, signal),
     { watch: [currentPage] },
 );
 
@@ -122,7 +79,7 @@ if (currentPage.value !== (Number(route.query.page) || 1)) {
                     Blog Posts
                 </h1>
             </legend>
-            <div v-if="(!error && status !== 'pending') || status !== 'idle'">
+            <div v-if="!error && status !== 'pending' && posts?.items.length">
                 <transition-group name="fade" tag="ol" class="space-y-4 p-5">
                     <li v-for="post in posts?.items" :key="post.id">
                         <nuxt-link
@@ -166,8 +123,9 @@ if (currentPage.value !== (Number(route.query.page) || 1)) {
                     </button>
                 </div>
             </div>
-            <div v-else>
-                <p>{{ error?.message || error?.toJSON() }}</p>
+            <p v-else-if="!error && status !== 'pending'">No posts found.</p>
+            <div v-else-if="error">
+                <p>{{ error.message }}</p>
             </div>
         </fieldset>
     </div>

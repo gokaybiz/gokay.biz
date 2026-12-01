@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import { Effect, pipe } from "effect";
 import type {
     PostsCollectionItem,
     PagesCollectionItem,
@@ -7,7 +6,7 @@ import type {
 } from "@nuxt/content";
 import { useDayjs, useReadingTime, useSeo } from "#imports";
 import { type PropType, computed, watchEffect } from "vue";
-import { useRoute } from "vue-router";
+import { useRoute } from "#imports";
 
 // --- Types ---
 type PostOrPageItem = PostsCollectionItem | PagesCollectionItem;
@@ -85,22 +84,14 @@ const extractTableOfContents = (page: PostOrPageItem): Toc | undefined => {
     return undefined;
 };
 
-const createReadingTimeEffect = (page: PostOrPageItem) =>
-    pipe(
-        Effect.succeed(page),
-        Effect.andThen((item) => {
-            if (!item || !("rawbody" in item) || !item.rawbody) {
-                return Effect.fail(
-                    new Error(
-                        "No rawbody available for reading time calculation",
-                    ),
-                );
-            }
-            return Effect.succeed(item.rawbody);
-        }),
-        Effect.flatMap((rawbody) => useReadingTime()(rawbody)),
-        Effect.catch(() => Effect.succeed(null)),
-    );
+const getReadingTime = (page: PostOrPageItem): string | null => {
+    if (!("rawbody" in page) || typeof page.rawbody !== "string" || !page.rawbody) return null;
+    try {
+        return readingTime(page.rawbody);
+    } catch {
+        return null;
+    }
+};
 
 const joinTags = (tags: readonly string[]): string => tags.join(" － ");
 
@@ -119,7 +110,7 @@ const readingTime = useReadingTime();
 const estimatedReadingTime = computed(() => {
     if (!props.page) return null;
 
-    return Effect.runSync(createReadingTimeEffect(props.page));
+    return getReadingTime(props.page);
 });
 
 const processedPageData = computed(

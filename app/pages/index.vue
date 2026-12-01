@@ -1,14 +1,7 @@
 <script setup lang="ts">
-import { Effect, pipe } from "effect";
 import { navigateTo } from "#app";
-import type { PostsCollectionItem } from "@nuxt/content";
-import {
-  useSeo,
-  useDayjs,
-  queryCollection,
-  useAsyncData,
-  useDarkMode,
-} from "#imports";
+import { useSeo, useDayjs, useAsyncData, useDarkMode } from "#imports";
+import { useContentData } from "~/composables/useContentData";
 import { computed } from "vue";
 
 // --- Types ---
@@ -53,32 +46,15 @@ const activities: Activity[] = [
   },
 ];
 
-const createPostQuery = (count: number) =>
-  queryCollection("posts")
-    .limit(count)
-    .order("createdAt", "DESC")
-    .order("updatedAt", "DESC");
-
-const fetchLatestPosts = (count: number) =>
-  Effect.tryPromise({
-    try: () => createPostQuery(count).all() as Promise<PostsCollectionItem[]>,
-    catch: (error: unknown) =>
-      new Error(`Error fetching posts: ${String(error)}`),
-  });
-
-const createPostsEffect = (count: number) =>
-  pipe(
-    fetchLatestPosts(count),
-    Effect.catch((error: unknown) => {
-      console.error("Error fetching latest posts:", error);
-      return Effect.succeed([]);
-    }),
-  );
-
-// Fetch the latest posts
-const { data: latestPosts } = await useAsyncData("latest-posts", () =>
-  Effect.runPromise(createPostsEffect(5)),
-);
+const { latestPosts: readLatestPosts } = useContentData();
+const { data: latestPosts } = await useAsyncData("latest-posts", async (_nuxtApp, { signal }) => {
+  try {
+    return await readLatestPosts(5, signal);
+  } catch (error) {
+    console.error("Error fetching latest posts:", error);
+    return [];
+  }
+});
 
 const createNavigationHandler = (path: string) => () => navigateTo(path);
 

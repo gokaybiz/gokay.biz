@@ -3,9 +3,10 @@ import {
     definePageMeta,
     useNormalizePath,
     useAsyncData,
-    queryCollection,
 } from "#imports";
-import { useRoute, useRouter } from "vue-router";
+import { useRoute, useRouter, navigateTo } from "#imports";
+import { useContentData } from "~/composables/useContentData";
+import { computed, watch } from "vue";
 import ContentLayout from "~/layouts/ContentLayout.vue";
 
 definePageMeta({
@@ -19,18 +20,21 @@ const route = useRoute();
 const router = useRouter();
 const normalizePath = useNormalizePath();
 
-const { data: page } = await useAsyncData(
-    `page-${normalizePath(route.path)}`,
-    () => {
-        return queryCollection("pages")
-            .path(`/pages${normalizePath(route.path)}`)
-            .first();
-    },
+const normalizedPath = computed(() => normalizePath(route.path));
+const { optionalPage } = useContentData();
+const { data: page, status } = await useAsyncData(
+    computed(() => `page-${normalizedPath.value}`),
+    (_nuxtApp, { signal }) => optionalPage(`/pages${normalizedPath.value}`, signal),
 );
 
 if (!page.value) {
-    router.replace("/404");
+    await navigateTo("/404");
 }
+watch([page, status], ([value, state]) => {
+    if (!value && (state === "success" || state === "error")) {
+        void router.replace("/404");
+    }
+});
 </script>
 
 <template>
