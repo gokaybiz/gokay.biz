@@ -8,6 +8,7 @@
 		"generate": "nuxt generate",
 		"preview": "nuxt preview",
 		"test": "tsx --test tests/*.test.ts",
+		"test:browser": "tsx --test tests/browser/*.test.ts",
 		"test:browser:profile-clock": "tsx --test tests/browser/profile-clock.test.ts",
 		"postinstall": "nuxt prepare",
 		"frontmatter": "tsx --env-file=.env scripts/frontmatter-tool.ts",
