@@ -1,20 +1,13 @@
 <script lang="ts" setup>
-import { Effect, pipe, Schedule, Duration, Fiber, Option, Data } from "effect";
-import type { Dayjs } from "dayjs";
-import { useDayjs, useRuntimeConfig } from "#imports";
-import { ref, shallowRef, computed, onMounted, onUnmounted } from "vue";
+import { useDayjs, useRuntimeConfig, useState } from "#imports";
+import { computed, onMounted, onScopeDispose } from "vue";
+import type { TimeData } from "~/lib/profile/clock";
 
-// --- Types ---
 interface PersonalIdentifier {
   readonly emoji: string;
   readonly pronouns: string;
   readonly zodiacSignEmoji: string;
   readonly zodiacSign: string;
-}
-
-interface TimeData {
-  readonly localTime: string;
-  readonly gmtOffset: string;
 }
 
 interface ProfileData {
@@ -24,18 +17,11 @@ interface ProfileData {
   readonly currentTime: TimeData;
 }
 
-// Tagged error type for better error handling
-class TimeUpdateError extends Data.TaggedError("TimeUpdateError")<{
-  readonly message: string;
-  readonly cause?: unknown;
-}> {}
-
-// --- Constants ---
 const config = useRuntimeConfig();
-const LOCATION = (config.public.location as string) || "Stockholm, Sweden" as const;
-const TIMEZONE = (config.public.timezone as string) || "UTC" as const;
-const AVATAR_URL = (config.public.avatarUrl as string) || "https://github.com/gokaybiz.png" as const;
-const TIME_UPDATE_INTERVAL = Duration.seconds(1);
+const LOCATION = (config.public.location as string) || "Stockholm, Sweden";
+const TIMEZONE = (config.public.timezone as string) || "UTC";
+const AVATAR_URL = (config.public.avatarUrl as string) || "https://github.com/gokaybiz.png";
+const dayjs = useDayjs();
 
 const PERSONAL_IDENTIFIER: PersonalIdentifier = {
   emoji: "🌵",
@@ -44,90 +30,39 @@ const PERSONAL_IDENTIFIER: PersonalIdentifier = {
   zodiacSign: "Sagittarius",
 } as const;
 
-// --- Functions ---
 const createTimeData = (localTime: string, gmtOffset: string): TimeData => ({
   localTime,
   gmtOffset,
 });
 
-const createProfileData = (
-  identifier: PersonalIdentifier,
-  location: string,
-  avatarUrl: string,
-  currentTime: TimeData,
-): ProfileData => ({
-  identifier,
-  location,
-  avatarUrl,
-  currentTime,
-});
-
-const formatTimeString = (datetime: Dayjs): string =>
-  datetime.format("HH:mm:ss");
-
-const formatGmtOffset = (datetime: Dayjs): string => {
+const readTime = (): TimeData => {
+  const datetime = dayjs().tz(TIMEZONE);
   const offsetStr = datetime.format("Z");
   const gmtOffsetHours = Number.parseInt(offsetStr.substring(0, 3));
-  return `GMT${gmtOffsetHours >= 0 ? "+" : ""}${gmtOffsetHours}`;
+  return createTimeData(
+    datetime.format("HH:mm:ss"),
+    `GMT${gmtOffsetHours >= 0 ? "+" : ""}${gmtOffsetHours}`,
+  );
 };
 
-const createTimeEffect = (timezone: string) =>
-  Effect.try({
-    try: () => {
-      const dayjs = useDayjs();
-      const customDateTime = dayjs().tz(timezone);
+const createInitialTimeData = (): TimeData => {
+  try {
+    return readTime();
+  } catch {
+    return createTimeData("--:--:--", "GMT+0");
+  }
+};
 
-      return createTimeData(
-        formatTimeString(customDateTime),
-        formatGmtOffset(customDateTime),
-      );
-    },
-    catch: (error: unknown) =>
-      new TimeUpdateError({
-        message: "Failed to format time",
-        cause: error,
-      }),
-  });
+// Reuse the server snapshot during hydration instead of reading a different second.
+const timeData = useState<TimeData>(`profileTimeData:${TIMEZONE}`, createInitialTimeData);
 
-const createTimeUpdateEffect = (
-  timezone: string,
-  updateCallback: (timeData: TimeData) => void,
-) =>
-  pipe(
-    createTimeEffect(timezone),
-    Effect.tap((timeData) => Effect.sync(() => updateCallback(timeData))),
-    Effect.catch((error: TimeUpdateError) =>
-      Effect.logError(`Time update error: ${error.message}`).pipe(
-        Effect.as(undefined),
-      ),
-    ),
-  );
-
-const createPeriodicTimeUpdater = (
-  timezone: string,
-  updateCallback: (timeData: TimeData) => void,
-) =>
-  pipe(
-    createTimeUpdateEffect(timezone, updateCallback),
-    Effect.schedule(Schedule.fixed(TIME_UPDATE_INTERVAL)),
-    Effect.forkDetach,
-  );
-
-// --- State Management ---
-const timeData = ref<TimeData>(createTimeData("--:--:--", "GMT+0"));
-const timeUpdateFiber = shallowRef<
-  Option.Option<Fiber.Fiber<unknown, unknown>>
->(Option.none());
-
-// --- Computed Properties ---
 const profileData = computed(
-  (): ProfileData =>
-    createProfileData(
-      PERSONAL_IDENTIFIER,
-      LOCATION,
-      AVATAR_URL,
-      timeData.value,
-    ),
+  (): ProfileData => ({
+    identifier: PERSONAL_IDENTIFIER,
+    location: LOCATION,
+    avatarUrl: AVATAR_URL,
+    currentTime: timeData.value,
+  }),
 );
 
 const profileItems = computed(() => [
@@ -148,62 +83,23 @@ const profileItems = computed(() => [
   },
 ]);
 
-// --- Side Effect Management ---
-const updateTimeData = (newTimeData: TimeData): void => {
-  timeData.value = newTimeData;
-};
-
-const initializeTime = (timezone: string) =>
-  pipe(
-    createTimeEffect(timezone),
-    Effect.tap((initialTime) => Effect.sync(() => updateTimeData(initialTime))),
-    Effect.catch((error: TimeUpdateError) =>
-      Effect.logError(`Time initialization failed: ${error.message}`).pipe(
-        Effect.as(undefined),
-      ),
-    ),
-  );
-
-const startTimeUpdates = (timezone: string) =>
-  pipe(
-    createPeriodicTimeUpdater(timezone, updateTimeData),
-    Effect.map((fiber) => {
-      timeUpdateFiber.value = Option.some(fiber);
-      return fiber;
-    }),
-    Effect.catch((error: TimeUpdateError) =>
-      Effect.logError(`Failed to start time updates: ${error.message}`).pipe(
-        Effect.as(undefined),
-      ),
-    ),
-  );
-
-const stopTimeUpdates = () => {
-  const fiber = timeUpdateFiber.value;
-  if (Option.isNone(fiber)) return Effect.void;
-
-  return Fiber.interrupt(fiber.value).pipe(
-    Effect.tap(() =>
-      Effect.sync(() => {
-        timeUpdateFiber.value = Option.none();
-      }),
-    ),
-  );
-};
-
-// --- Lifecycle Management ---
-
-// Initialize time on component creation
-Effect.runSync(initializeTime(TIMEZONE));
-
-// Start time updates when component mounts
-onMounted(() => {
-  Effect.runSync(startTimeUpdates(TIMEZONE));
+let disposed = false;
+let cancelUpdates: (() => void) | undefined;
+onScopeDispose(() => {
+  disposed = true;
+  cancelUpdates?.();
 });
 
-// Clean up when component unmounts
-onUnmounted(() => {
-  void Effect.runPromise(stopTimeUpdates());
+onMounted(() => {
+  void import("~/lib/profile/clock").then(({ startTimeUpdates }) => {
+    if (disposed) return;
+    cancelUpdates = startTimeUpdates(readTime, (time) => {
+      if (!disposed) timeData.value = time;
+    });
+    if (disposed) cancelUpdates();
+  }).catch((error: unknown) => {
+    console.error("Unable to start profile clock", error);
+  });
 });
 </script>
 
