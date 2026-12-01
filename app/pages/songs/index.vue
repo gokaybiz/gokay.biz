@@ -6,7 +6,7 @@ import type {
 } from "~/types/lastfm";
 
 import { useSeo, useLazyFetch, useDayjs, createError } from "#imports";
-import { computed, ref, watch } from "vue";
+import { computed, ref } from "vue";
 
 // --- Types ---
 interface ProcessedTrack {
@@ -143,10 +143,10 @@ const createHoverHandlers = (
 const hoverState = ref<HoverState>(createHoverState());
 
 // --- Data Fetching ---
-const { data, error, status, refresh, clear } = useLazyFetch<LastfmResponse>(
+const { data, error, status } = useLazyFetch<LastfmResponse>(
     "/api/songs",
     {
-        server: !process.prerender,
+        server: !import.meta.prerender,
     },
 );
 
@@ -196,17 +196,6 @@ const createTrackHoverHandlers = (hoverKey: string) =>
     createHoverHandlers(hoverKey, (state) => {
         hoverState.value = state;
     });
-
-// HMR workaround watcher
-watch(
-    status,
-    async (val: unknown) => {
-        if (val !== "idle") return;
-        clear();
-        await refresh();
-    },
-    { immediate: true },
-);
 
 const { setPageSeo } = useSeo();
 

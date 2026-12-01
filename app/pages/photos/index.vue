@@ -94,10 +94,10 @@ const dayjs = useDayjs();
 const { setPageSeo } = useSeo();
 
 // --- Fetching ---
-const { data, error, status, refresh, clear } = useLazyFetch<VscoImage[]>(
+const { data, error, status } = useLazyFetch<VscoImage[]>(
     "/api/photos",
     {
-        server: !process.prerender,
+        server: !import.meta.prerender,
     },
 );
 
@@ -156,17 +156,6 @@ watch(
     },
 );
 
-// HMR workaround
-watch(
-    status,
-    async (val: unknown) => {
-        if (val !== "idle") return;
-        clear();
-        await refresh();
-    },
-    { immediate: true },
-);
-
 // Preload images
 watch(
     () => data.value,
@@ -174,7 +163,7 @@ watch(
         // Reset loaded images state when data changes
         loadedImages.value = {};
 
-        if (!newData || newData.length === 0) return;
+        if (import.meta.server || !newData?.length) return;
 
         // Start preloading each image individually
         newData.forEach((image) => {
