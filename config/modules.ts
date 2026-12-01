@@ -5,22 +5,19 @@ export const modulesConfig: ModulesConfig = {
 		"@nuxt/content",
 		"@nuxt/image",
 		"@nuxt/icon",
-		"@nuxtjs/google-fonts",
+		"@nuxt/fonts",
 		"@nuxt/scripts",
 		"dayjs-nuxt",
 	],
-	googleFonts: {
-		download: true,
-		families: {
-			"Short Stack": [400],
-			Caveat: [400, 700],
-			"Dancing Script": [400, 700],
-			Inter: "100..900",
-		},
-		display: "swap",
-		preconnect: true,
-		preload: true,
-		useStylesheet: true,
+	fonts: {
+		provider: "google",
+		defaults: { styles: ["normal"] },
+		families: [
+			{ name: "Short Stack", weights: [400] },
+			{ name: "Caveat", weights: [400, 700] },
+			{ name: "Dancing Script", weights: [400, 700] },
+			{ name: "Inter", weights: ["100 900"] },
+		],
 	},
 	image: {
 		provider: "none",
