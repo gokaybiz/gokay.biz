@@ -63,13 +63,9 @@ const profileItems = computed(() => [
       <div
         class="w-31 h-31 mx-auto rounded-full bg-gray-800 dark:bg-gray-700 flex items-center justify-center text-3xl"
       >
-        <UtilImg
+        <HomeProfileAvatar
+          :key="profileData.avatarUrl"
           :src="profileData.avatarUrl"
-          :optimize="true"
-          width="120"
-          height="120"
-          alt="Photo of Gökay"
-          class="rounded-full w-30 h-30 object-cover bg-cover bg-center bg-stone-600 grayscale-45"
         />
       </div>
 

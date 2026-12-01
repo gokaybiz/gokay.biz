@@ -57,7 +57,7 @@ test("profile clock ticks before app chunks, survives hydration, and starts on S
     });
     if (serverTime.dateTime) assert.ok(Number.isFinite(Date.parse(serverTime.dateTime)), "SSR datetime must be valid");
     assert.ok(appRequests.length > 0, "Nuxt script requests must be intercepted and held");
-    assert.equal(avatarRequests.length, 0, "avatar must not load before the script gate is released");
+    assert.ok(avatarRequests.length > 0, "native avatar request must start before the script gate is released");
 
     const clockText = () => page.locator("p").filter({ hasText: "⏲️" }).first().textContent();
     await page.waitForFunction((previous) => [...document.querySelectorAll("p")].find((node) => node.textContent?.includes("⏲️"))?.textContent !== previous, serverTime.text, { timeout: 5_000 });
@@ -73,11 +73,10 @@ test("profile clock ticks before app chunks, survives hydration, and starts on S
     assert.ok(expectedClocks.some((expected) => beforeHydration.text?.includes(expected)), "held-script ticks must show configured-zone wall time");
     if (beforeHydration.dateTime && serverTime.dateTime) assert.ok(Date.parse(beforeHydration.dateTime) >= Date.parse(serverTime.dateTime));
 
-    const avatarStarted = page.waitForRequest((request) => request.resourceType() === "image", { timeout: 15_000 });
     releaseAppChunks = true;
     for (const release of appRequests.splice(0)) release();
-    await avatarStarted;
     await waitForHydration(page);
+    await page.locator('[data-profile-avatar][data-state="loading"]').waitFor();
     await page.waitForTimeout(1_500);
     const afterHydration = await clock.evaluate((node) => ({ text: node.textContent, dateTime: node.querySelector("time")?.getAttribute("datetime") }));
     assert.ok(afterHydration.dateTime && Number.isFinite(Date.parse(afterHydration.dateTime)));

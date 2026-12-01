@@ -9,6 +9,7 @@
 		"preview": "nuxt preview",
 		"test": "tsx --test tests/*.test.ts",
 		"test:profile-clock:browser": "tsx --test tests/browser/profile-clock.test.ts",
+		"test:profile-avatar:browser": "tsx --test tests/browser/profile-avatar.test.ts",
 		"postinstall": "nuxt prepare",
 		"frontmatter": "tsx --env-file=.env scripts/frontmatter-tool.ts",
 		"typecheck": "nuxt typecheck"
