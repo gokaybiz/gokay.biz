@@ -5,7 +5,8 @@ import type {
     LastfmTrack,
 } from "~/types/lastfm";
 
-import { useSeo, useLazyFetch, useDayjs, createError } from "#imports";
+import { useSeo, useDayjs } from "#imports";
+import { useLiveFeed } from "~/composables/useLiveFeed";
 import { computed, ref } from "vue";
 
 // --- Types ---
@@ -21,11 +22,6 @@ interface ProcessedTrack {
 interface HoverState {
     readonly activeKey: string | null;
 }
-
-type LoadingState =
-    | { readonly status: "pending" }
-    | { readonly status: "loaded" }
-    | { readonly status: "error"; readonly error: unknown };
 
 // --- Constants ---
 const SKELETON_COUNTS = {
@@ -131,71 +127,39 @@ const formatPlaycount = (count: number): string => {
     return `${count} play${count > 1 ? "s" : ""}`;
 };
 
-const createHoverHandlers = (
-    hoverKey: string,
-    setHover: (state: HoverState) => void,
-) => ({
-    onMouseenter: () => setHover(createHoverState(hoverKey)),
-    onMouseleave: () => setHover(createHoverState()),
-});
-
 // --- State Management ---
 const hoverState = ref<HoverState>(createHoverState());
 
 // --- Data Fetching ---
-const { data, error, status } = useLazyFetch<LastfmResponse>(
-    "/api/songs",
-    {
-        server: !import.meta.prerender,
-    },
-);
-
-// Handle errors
-if (error.value) {
-    throw createError({
-        statusCode: 500,
-        statusMessage: error.value?.message || "Internal Server Error",
-        fatal: true,
-    });
-}
-
-// --- Computed Properties ---
-const loadingState = computed((): LoadingState => {
-    if (error.value) return { status: "error", error: error.value };
-    if (status.value === "pending") return { status: "pending" };
-    return { status: "loaded" };
-});
+const feed = useLiveFeed("/api/songs");
+const songData = computed(() => feed.state.value.tag === "success" ? feed.state.value.data : undefined);
+const isLoading = computed(() => feed.state.value.tag === "idle" || feed.state.value.tag === "pending");
+const isLoaded = computed(() => feed.state.value.tag === "success");
 
 const processedRecentTracks = computed(
     (): ProcessedTrack[] =>
-        data.value?.recentTracks?.map(processRecentTrack) ?? [],
+        songData.value?.recentTracks?.map(processRecentTrack) ?? [],
 );
 
 const processedFrequentTracks = computed(
     (): ProcessedTrack[] =>
-        data.value?.frequentRecent?.map(processFrequentTrack) ?? [],
+        songData.value?.frequentRecent?.map(processFrequentTrack) ?? [],
 );
 
 const processedMonthlyTracks = computed(
     (): ProcessedTrack[] =>
-        data.value?.topMonthly?.map(processMonthlyTrack) ?? [],
+        songData.value?.topMonthly?.map(processMonthlyTrack) ?? [],
 );
 
 const hasFrequentTracks = computed(
-    () => data.value?.frequentRecent && data.value.frequentRecent.length > 0,
+    () => songData.value?.frequentRecent && songData.value.frequentRecent.length > 0,
 );
 
 const isTrackHovered = (hoverKey: string): boolean =>
     hoverState.value.activeKey === hoverKey;
-
-const isLoading = computed(() => loadingState.value.status === "pending");
-const isLoaded = computed(() => loadingState.value.status === "loaded");
-
-// --- Event Handlers ---
-const createTrackHoverHandlers = (hoverKey: string) =>
-    createHoverHandlers(hoverKey, (state) => {
-        hoverState.value = state;
-    });
+const setHoveredTrack = (hoverKey: string | null): void => {
+    hoverState.value = createHoverState(hoverKey);
+};
 
 const { setPageSeo } = useSeo();
 
@@ -228,7 +192,7 @@ setPageSeo({
 <template>
     <div class="responsive-screen doodle">
         <fieldset
-            v-if="!error"
+            v-if="feed.state.value.tag !== 'failure'"
             class="doodle-border p-6 bg-white dark:bg-gray-900"
         >
             <legend class="px-4">
@@ -272,7 +236,8 @@ setPageSeo({
                             v-for="track in processedRecentTracks"
                             :key="track.hoverKey"
                             class="flex items-center p-3 doodle-border rounded-lg hover:bg-gray-50 dark:hover:bg-gray-700 transition-all duration-300 hover:-translate-y-1"
-                            v-bind="createTrackHoverHandlers(track.hoverKey)"
+                            @mouseenter="setHoveredTrack(track.hoverKey)"
+                            @mouseleave="setHoveredTrack(null)"
                         >
                             <div
                                 class="w-12 h-12 rounded-sm mr-3 flex items-center justify-center overflow-hidden"
@@ -344,7 +309,8 @@ setPageSeo({
                             v-for="(track, index) in processedFrequentTracks"
                             :key="track.hoverKey"
                             class="flex items-center p-3 doodle-border rounded-lg hover:bg-gray-50 dark:hover:bg-gray-700 transition-all duration-300 hover:-translate-y-1"
-                            v-bind="createTrackHoverHandlers(track.hoverKey)"
+                            @mouseenter="setHoveredTrack(track.hoverKey)"
+                            @mouseleave="setHoveredTrack(null)"
                         >
                             <div
                                 class="w-8 h-8 rounded-full flex items-center justify-center bg-orange-100 dark:bg-orange-900 text-orange-700 dark:text-orange-200 font-caveat font-bold mr-3"
@@ -407,7 +373,8 @@ setPageSeo({
                             v-for="(track, index) in processedMonthlyTracks"
                             :key="track.hoverKey"
                             class="flex items-center flex-1 flex-col p-3 doodle-border rounded-lg hover:bg-gray-50 dark:hover:bg-gray-700 transition-all duration-300 hover:-translate-y-1"
-                            v-bind="createTrackHoverHandlers(track.hoverKey)"
+                            @mouseenter="setHoveredTrack(track.hoverKey)"
+                            @mouseleave="setHoveredTrack(null)"
                         >
                             <div class="w-60 h-24 flex items-center">
                                 <div
