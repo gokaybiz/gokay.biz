@@ -20,12 +20,6 @@ export const hooksConfig: HooksConfig = {
           item.preload = true;
         }
 
-        if (item.dynamicImports) {
-          item.dynamicImports = item.dynamicImports.filter((imp) => {
-            // Keep CSS-related imports
-            return imp.includes(".css") || !imp.includes("entry");
-          });
-        }
       }
     },
   },
