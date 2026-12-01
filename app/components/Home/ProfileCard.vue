@@ -1,7 +1,6 @@
 <script lang="ts" setup>
-import { useDayjs, useRuntimeConfig, useState } from "#imports";
-import { computed, onMounted, onScopeDispose } from "vue";
-import type { TimeData } from "~/lib/profile/clock";
+import { useRuntimeConfig } from "#imports";
+import { computed } from "vue";
 
 interface PersonalIdentifier {
   readonly emoji: string;
@@ -14,14 +13,12 @@ interface ProfileData {
   readonly identifier: PersonalIdentifier;
   readonly location: string;
   readonly avatarUrl: string;
-  readonly currentTime: TimeData;
 }
 
 const config = useRuntimeConfig();
 const LOCATION = (config.public.location as string) || "Stockholm, Sweden";
 const TIMEZONE = (config.public.timezone as string) || "UTC";
 const AVATAR_URL = (config.public.avatarUrl as string) || "https://github.com/gokaybiz.png";
-const dayjs = useDayjs();
 
 const PERSONAL_IDENTIFIER: PersonalIdentifier = {
   emoji: "🌵",
@@ -30,38 +27,11 @@ const PERSONAL_IDENTIFIER: PersonalIdentifier = {
   zodiacSign: "Sagittarius",
 } as const;
 
-const createTimeData = (localTime: string, gmtOffset: string): TimeData => ({
-  localTime,
-  gmtOffset,
-});
-
-const readTime = (): TimeData => {
-  const datetime = dayjs().tz(TIMEZONE);
-  const offsetStr = datetime.format("Z");
-  const gmtOffsetHours = Number.parseInt(offsetStr.substring(0, 3));
-  return createTimeData(
-    datetime.format("HH:mm:ss"),
-    `GMT${gmtOffsetHours >= 0 ? "+" : ""}${gmtOffsetHours}`,
-  );
-};
-
-const createInitialTimeData = (): TimeData => {
-  try {
-    return readTime();
-  } catch {
-    return createTimeData("--:--:--", "GMT+0");
-  }
-};
-
-// Reuse the server snapshot during hydration instead of reading a different second.
-const timeData = useState<TimeData>(`profileTimeData:${TIMEZONE}`, createInitialTimeData);
-
 const profileData = computed(
   (): ProfileData => ({
     identifier: PERSONAL_IDENTIFIER,
     location: LOCATION,
     avatarUrl: AVATAR_URL,
-    currentTime: timeData.value,
   }),
 );
 
@@ -79,28 +49,9 @@ const profileItems = computed(() => [
   {
     id: "time",
     icon: "⏲️",
-    content: `${profileData.value.currentTime.localTime}${profileData.value.currentTime.gmtOffset ? ` (${profileData.value.currentTime.gmtOffset})` : ""}`,
+    content: "",
   },
 ]);
-
-let disposed = false;
-let cancelUpdates: (() => void) | undefined;
-onScopeDispose(() => {
-  disposed = true;
-  cancelUpdates?.();
-});
-
-onMounted(() => {
-  void import("~/lib/profile/clock").then(({ startTimeUpdates }) => {
-    if (disposed) return;
-    cancelUpdates = startTimeUpdates(readTime, (time) => {
-      if (!disposed) timeData.value = time;
-    });
-    if (disposed) cancelUpdates();
-  }).catch((error: unknown) => {
-    console.error("Unable to start profile clock", error);
-  });
-});
 </script>
 
 <template>
@@ -130,7 +81,8 @@ onMounted(() => {
           class="text-gray-500 dark:text-gray-400"
         >
           <span class="pr-0.5" v-if="item.icon">{{ item.icon }} </span>
-          <span v-html="item.content"></span>
+          <HomeProfileClock v-if="item.id === 'time'" :time-zone="TIMEZONE" />
+          <span v-else v-html="item.content"></span>
         </p>
       </div>
 

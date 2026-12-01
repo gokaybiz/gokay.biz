@@ -8,6 +8,7 @@
 		"generate": "nuxt generate",
 		"preview": "nuxt preview",
 		"test": "tsx --test tests/*.test.ts",
+		"test:profile-clock:browser": "tsx --test tests/browser/profile-clock.test.ts",
 		"postinstall": "nuxt prepare",
 		"frontmatter": "tsx --env-file=.env scripts/frontmatter-tool.ts",
 		"typecheck": "nuxt typecheck"
@@ -47,6 +48,7 @@
 		"@types/rss": "^0.0.32",
 		"gray-matter": "^4.0.3",
 		"husky": "^9.1.7",
+		"playwright": "1.65.1",
 		"rollup": "^4.69.1",
 		"tsx": "^4.23.15",
 		"typescript": "5.9.3",

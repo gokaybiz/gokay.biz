@@ -13,6 +13,15 @@ pnpm install --frozen-lockfile
 
 Copy `.env.example` to `.env` for local development. Run `pnpm typecheck` to check the application and `pnpm generate` to build the prerendered site that Netlify publishes from `dist/`.
 
+The focused profile-clock regression uses the development-only Playwright dependency and a running dev or production server. Install Chromium once, then run:
+
+```bash
+pnpm exec playwright install chromium
+BASE_URL=http://127.0.0.1:4313 pnpm run test:profile-clock:browser
+```
+
+It holds Nuxt scripts while the visible clock ticks, then checks hydration with the avatar pending and clock cleanup across real SPA navigation.
+
 ## Development Server
 
 Start the development server on `http://localhost:3000`:
