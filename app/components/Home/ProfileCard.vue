@@ -1,7 +1,7 @@
 <script lang="ts" setup>
 import { useDayjs, useRuntimeConfig, useState } from "#imports";
 import { computed, onMounted, onScopeDispose } from "vue";
-import type { TimeData } from "~/lib/profile/clock";
+import { startTimeUpdates, type TimeData } from "~/lib/profile/clock";
 
 interface PersonalIdentifier {
   readonly emoji: string;
@@ -83,24 +83,11 @@ const profileItems = computed(() => [
   },
 ]);
 
-let disposed = false;
-let cancelUpdates: (() => void) | undefined;
-onScopeDispose(() => {
-  disposed = true;
-  cancelUpdates?.();
-});
-
+let stopClock: (() => void) | undefined;
 onMounted(() => {
-  void import("~/lib/profile/clock").then(({ startTimeUpdates }) => {
-    if (disposed) return;
-    cancelUpdates = startTimeUpdates(readTime, (time) => {
-      if (!disposed) timeData.value = time;
-    });
-    if (disposed) cancelUpdates();
-  }).catch((error: unknown) => {
-    console.error("Unable to start profile clock", error);
-  });
+  stopClock = startTimeUpdates(readTime, (time) => { timeData.value = time; });
 });
+onScopeDispose(() => stopClock?.());
 </script>
 
 <template>
