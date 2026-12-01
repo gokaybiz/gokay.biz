@@ -57,7 +57,7 @@ export const modulesConfig: ModulesConfig = {
 			},
 		},
 		experimental: {
-			nativeSqlite: true,
+			sqliteConnector: "native",
 		},
 	},
 };

@@ -1,24 +1,17 @@
-# Nuxt Minimal Starter
+# gokay.biz
 
 Look at the [Nuxt documentation](https://nuxt.com/docs/getting-started/introduction) to learn more.
 
 ## Setup
 
-Make sure to install dependencies:
+Use the Node 24 version in `.node-version` and the pnpm version pinned in `package.json`.
 
 ```bash
-# npm
-npm install
-
-# pnpm
-pnpm install
-
-# yarn
-yarn install
-
-# bun
-bun install
+corepack enable
+pnpm install --frozen-lockfile
 ```
+
+Copy `.env.example` to `.env` for local development. Run `pnpm typecheck` to check the application and `pnpm generate` to build the prerendered site that Netlify publishes from `dist/`.
 
 ## Development Server
 

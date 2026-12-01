@@ -1,4 +1,3 @@
-import { Effect, pipe } from "effect";
 import type {
   SeoData,
   SeoConfig,
@@ -12,8 +11,6 @@ import type {
   ProjectSeoData,
   SeoImage,
 } from "~/types/seo";
-
-const dayjs = useDayjs();
 
 // Default SEO configuration
 const createDefaultSeoConfig = (): SeoConfig => ({
@@ -280,57 +277,57 @@ const createMetaTags = (
   const twitterData = createTwitterCardData(seoData, config);
   const canonicalUrl = createCanonicalUrl(currentPath, config);
 
-  const meta = [
-    { name: "description", content: seoData.description, hid: "description" },
+  const meta: SeoMetaTags["meta"] = [
+    { name: "description", content: seoData.description, key: "description" },
     {
       name: "author",
       content: seoData.author || config.author.title,
-      hid: "author",
+      key: "author",
     },
     ...(seoData.keywords
       ? [
           {
             name: "keywords",
             content: seoData.keywords.join(", "),
-            hid: "keywords",
+            key: "keywords",
           },
         ]
       : []),
     ...(seoData.noIndex
-      ? [{ name: "robots", content: "noindex,nofollow", hid: "robots" }]
+      ? [{ name: "robots", content: "noindex,nofollow", key: "robots" }]
       : []),
 
     // Open Graph
-    { property: "og:title", content: ogData.title, hid: "og:title" },
+    { property: "og:title", content: ogData.title, key: "og:title" },
     {
       property: "og:description",
       content: ogData.description,
-      hid: "og:description",
+      key: "og:description",
     },
-    { property: "og:type", content: ogData.type, hid: "og:type" },
-    { property: "og:url", content: ogData.url, hid: "og:url" },
-    { property: "og:site_name", content: ogData.siteName, hid: "og:site_name" },
-    { property: "og:locale", content: ogData.locale, hid: "og:locale" },
+    { property: "og:type", content: ogData.type, key: "og:type" },
+    { property: "og:url", content: ogData.url, key: "og:url" },
+    { property: "og:site_name", content: ogData.siteName, key: "og:site_name" },
+    { property: "og:locale", content: ogData.locale, key: "og:locale" },
 
     // Twitter Card
-    { name: "twitter:card", content: twitterData.card, hid: "twitter:card" },
-    { name: "twitter:title", content: twitterData.title, hid: "twitter:title" },
+    { name: "twitter:card", content: twitterData.card, key: "twitter:card" },
+    { name: "twitter:title", content: twitterData.title, key: "twitter:title" },
     {
       name: "twitter:description",
       content: twitterData.description,
-      hid: "twitter:description",
+      key: "twitter:description",
     },
     ...(config.twitterHandle
       ? [
           {
             name: "twitter:site",
             content: config.twitterHandle,
-            hid: "twitter:site",
+            key: "twitter:site",
           },
           {
             name: "twitter:creator",
             content: config.twitterHandle,
-            hid: "twitter:creator",
+            key: "twitter:creator",
           },
         ]
       : []),
@@ -339,21 +336,21 @@ const createMetaTags = (
   // Add image meta tags if present
   if (ogData.image) {
     meta.push(
-      { property: "og:image", content: ogData.image.url, hid: "og:image" },
+      { property: "og:image", content: ogData.image.url, key: "og:image" },
       {
         property: "og:image:alt",
         content: ogData.image.alt,
-        hid: "og:image:alt",
+        key: "og:image:alt",
       },
       {
         name: "twitter:image",
         content: ogData.image.url,
-        hid: "twitter:image",
+        key: "twitter:image",
       },
       {
         name: "twitter:image:alt",
         content: ogData.image.alt,
-        hid: "twitter:image:alt",
+        key: "twitter:image:alt",
       },
     );
 
@@ -362,12 +359,12 @@ const createMetaTags = (
         {
           property: "og:image:width",
           content: ogData.image.width.toString(),
-          hid: "og:image:width",
+          key: "og:image:width",
         },
         {
           property: "og:image:height",
           content: ogData.image.height.toString(),
-          hid: "og:image:height",
+          key: "og:image:height",
         },
       );
     }
@@ -379,40 +376,40 @@ const createMetaTags = (
       meta.push({
         property: "article:published_time",
         content: ogData.article.publishedTime,
-        hid: "article:published_time",
+        key: "article:published_time",
       });
     }
     if (ogData.article.modifiedTime) {
       meta.push({
         property: "article:modified_time",
         content: ogData.article.modifiedTime,
-        hid: "article:modified_time",
+        key: "article:modified_time",
       });
     }
     if (ogData.article.author) {
       meta.push({
         property: "article:author",
         content: ogData.article.author,
-        hid: "article:author",
+        key: "article:author",
       });
     }
     if (ogData.article.section) {
       meta.push({
         property: "article:section",
         content: ogData.article.section,
-        hid: "article:section",
+        key: "article:section",
       });
     }
     ogData.article.tags?.forEach((tag, index) => {
       meta.push({
         property: "article:tag",
         content: tag,
-        hid: `article:tag:${index}`,
+        key: `article:tag:${index}`,
       });
     });
   }
 
-  const link = [{ rel: "canonical", href: canonicalUrl, hid: "canonical" }];
+  const link = [{ rel: "canonical" as const, href: canonicalUrl, key: "canonical" }];
 
   return {
     title: createTitle(seoData.title, config),
@@ -421,21 +418,16 @@ const createMetaTags = (
   };
 };
 
-// Effect-based SEO data processing
-const createSeoEffect = (
+const resolvePageSeo = (
   seoData: SeoData,
   currentPath: string,
   config: SeoConfig = createDefaultSeoConfig(),
-) =>
-  pipe(
-    Effect.succeed({ seoData, currentPath, config }),
-    Effect.map(({ seoData, currentPath, config }) => ({
-      metaTags: createMetaTags(seoData, config, currentPath),
-      structuredData: createStructuredDataForType(seoData, config, currentPath),
-      openGraph: createOpenGraphData(seoData, config, currentPath),
-      twitterCard: createTwitterCardData(seoData, config),
-    })),
-  );
+) => ({
+  metaTags: createMetaTags(seoData, config, currentPath),
+  structuredData: createStructuredDataForType(seoData, config, currentPath),
+  openGraph: createOpenGraphData(seoData, config, currentPath),
+  twitterCard: createTwitterCardData(seoData, config),
+});
 
 const createStructuredDataForType = (
   seoData: SeoData,
@@ -466,7 +458,7 @@ export const useSeo = () => {
   const applySeo = (seoData: SeoData) => {
     const currentPath = route.path;
 
-    return Effect.runSync(createSeoEffect(seoData, currentPath, config));
+    return resolvePageSeo(seoData, currentPath, config);
   };
 
   const setPageSeo = (seoData: SeoData) => {

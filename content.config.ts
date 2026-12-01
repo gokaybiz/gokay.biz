@@ -23,6 +23,14 @@ const createTimestamp = (tz?: string): string =>
 // Curried function for timestamp creation
 const nowISOString = (): string => createTimestamp();
 
+// Keep ISO timestamps as validated text: Content's JSON Schema date-time mapping
+// normalizes them into SQLite's second-precision datetime representation.
+const utcTimestamp = z.iso.datetime();
+const isoDateTimeSchema = z.string().refine(
+  (value) => utcTimestamp.safeParse(value).success,
+  "Expected an ISO 8601 UTC timestamp",
+);
+
 // Immutable default values
 export const defaultValues = {
   createdAt: nowISOString,
@@ -35,8 +43,8 @@ export const PostSchema = z.object({
   title: z.string().min(1, "Title must not be empty"),
   description: z.string().min(1, "Description must not be empty"),
   rawbody: z.string(),
-  createdAt: z.string().datetime().default(defaultValues.createdAt),
-  updatedAt: z.string().datetime().optional(),
+  createdAt: isoDateTimeSchema.default(defaultValues.createdAt),
+  updatedAt: isoDateTimeSchema.optional(),
   tags: z.array(z.string()).default(defaultValues.tags()),
   related: z.array(z.string()).default(defaultValues.related()),
   thumbnail: z.string().optional(),
@@ -46,8 +54,8 @@ export const PostSchema = z.object({
 export const PageSchema = z.object({
   title: z.string().min(1, "Title must not be empty"),
   description: z.string().min(1, "Description must not be empty"),
-  createdAt: z.string().datetime().default(defaultValues.createdAt),
-  updatedAt: z.string().datetime().optional(),
+  createdAt: isoDateTimeSchema.default(defaultValues.createdAt),
+  updatedAt: isoDateTimeSchema.optional(),
 });
 
 // Schema definitions with enums

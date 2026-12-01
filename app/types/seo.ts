@@ -135,20 +135,28 @@ export interface TwitterCardData {
 
 export interface SeoMetaTags {
   readonly title: string;
-  readonly meta: Array<{
-    readonly name?: string;
-    readonly property?: string;
-    readonly content: string;
-    readonly hid?: string;
-  }>;
+  readonly meta: Array<
+    | {
+        readonly name: string;
+        readonly property?: never;
+        readonly content: string;
+        readonly key?: string;
+      }
+    | {
+        readonly name?: never;
+        readonly property: string;
+        readonly content: string;
+        readonly key?: string;
+      }
+  >;
   readonly link?: Array<{
-    readonly rel: string;
+    readonly rel: "canonical";
     readonly href: string;
-    readonly hid?: string;
+    readonly key?: string;
   }>;
   readonly script?: Array<{
     readonly type: string;
     readonly innerHTML: string;
-    readonly hid?: string;
+    readonly key?: string;
   }>;
 }

@@ -16,11 +16,6 @@ export const viteConfig: ViteConfig = {
     },
     build: {
       sourcemap: process.env.NODE_ENV === "development",
-      rollupOptions: {
-        output: {
-          experimentalMinChunkSize: 20 * 1024, // 20kb for chunking
-        },
-      },
       minify: "terser",
       terserOptions: {
         compress: {
@@ -53,18 +48,6 @@ export const viteConfig: ViteConfig = {
     optimizeDeps: {
       include: ["vue", "vue-router", "@unhead/vue", "dayjs"],
       exclude: ["@nuxt/telemetry", "@nuxt/devtools"],
-      esbuildOptions: {
-        define: {
-          global: "globalThis",
-        },
-        supported: {
-          bigint: true,
-        },
-      },
-    },
-    esbuild: {
-      drop:
-        process.env.NODE_ENV === "production" ? ["console", "debugger"] : [],
     },
   },
 };

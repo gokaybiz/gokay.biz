@@ -1,4 +1,5 @@
 import rss from "rss";
+import { queryCollection } from "@nuxt/content/nitro";
 
 export default defineEventHandler(async (event) => {
 	const config = useRuntimeConfig();
@@ -17,14 +18,14 @@ export default defineEventHandler(async (event) => {
 			.order("createdAt", "DESC")
 			.all();
 
-		const currentDate = new Date().toISOString().split("T")[0];
+		const currentDate = new Date().toISOString().slice(0, 10);
 
 		// Iterate blog posts to RSS instance
 		for (const post of posts) {
 			const lastmod = post.updatedAt
-				? new Date(post.updatedAt).toISOString().split("T")[0]
+				? new Date(post.updatedAt).toISOString().slice(0, 10)
 				: post.createdAt
-					? new Date(post.createdAt).toISOString().split("T")[0]
+					? new Date(post.createdAt).toISOString().slice(0, 10)
 					: currentDate;
 
 			rssFeed.item({

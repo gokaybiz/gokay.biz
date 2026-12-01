@@ -101,8 +101,8 @@ const loadImageAsync = (url: string): Promise<void> =>
   new Promise((resolve, reject) => {
     const image = new Image();
     image.onload = () => {
-      loadedSize.width ??= image.width;
-      loadedSize.height ??= image.height;
+      loadedSize.width ??= String(image.naturalWidth);
+      loadedSize.height ??= String(image.naturalHeight);
       return resolve();
     }
     image.onerror = () => reject(new Error(`Failed to load image: ${url}`));
