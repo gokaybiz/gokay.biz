@@ -40,7 +40,7 @@ const countWords = (text: MarkdownString) =>
 const countImages = (markdown: MarkdownString) =>
   Effect.succeed(
     pipe(
-      Option.fromNullable(markdown.match(/!\[.*?\]\(.*?\)/g)),
+      Option.fromNullishOr(markdown.match(/!\[.*?\]\(.*?\)/g)),
       Option.map((matches) => matches.length),
       Option.getOrElse(() => 0),
     ),

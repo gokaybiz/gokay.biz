@@ -80,7 +80,7 @@ const preloadImages = (
             (image) => createPreloadEffect(image, onProgress),
             { concurrency: 3 },
         ),
-        Effect.catchAll((error: Error) => {
+        Effect.catch((error: Error) => {
             console.warn(`Image preloading failed: ${error}`);
             return Effect.succeed([]);
         }),

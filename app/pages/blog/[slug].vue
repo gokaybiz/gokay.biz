@@ -7,7 +7,7 @@ import {
     createError,
 } from "#imports";
 import type { PostsCollectionItem } from "@nuxt/content";
-import { Effect, Console, Exit } from "effect";
+import { Cause, Effect, Console, Exit, Option } from "effect";
 import type { Ref } from "vue";
 import { useRoute } from "vue-router";
 
@@ -101,12 +101,12 @@ const runPageEffect = async () => {
     const exit = await Effect.runPromiseExit(fetchPageData(currentPath));
 
     if (Exit.isFailure(exit)) {
-        const error =
-            exit.cause._tag === "Fail"
-                ? exit.cause.error
-                : new PostFetchingError(currentPath, "Unknown error");
-
-        return createNuxtError(error);
+        return Option.match(Cause.findErrorOption(exit.cause), {
+            onNone: () => createNuxtError(
+                new PostFetchingError(currentPath, "Unknown error"),
+            ),
+            onSome: createNuxtError,
+        });
     }
 
     return exit.value;

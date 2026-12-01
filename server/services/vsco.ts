@@ -65,7 +65,6 @@ const fetchJson = <T>(url: string): Effect.Effect<T, FetchError | ApiError> => {
 			times: 3,
 			schedule: Duration.seconds(0.5).pipe(Schedule.exponential),
 		}),
-		Effect.catchAll((error) => Effect.fail(error)),
 	);
 };
 
@@ -83,7 +82,7 @@ export const createVscoService = ({ username }: VscoConfig) => {
 				fetchJson<{ sites: { id: number }[] }>(
 					buildUrl("2.0", "sites", { subdomain: username }),
 				).pipe(
-					Effect.tap(() => console.log("Fetching site ID from API")),
+					Effect.tap(() => Effect.sync(() => console.log("Fetching site ID from API"))),
 					Effect.map((res) => {
 						const id = res.sites[0]?.id;
 						if (typeof id !== "number") throw new Error("No site id found");

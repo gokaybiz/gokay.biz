@@ -21,7 +21,7 @@
 		"@unhead/vue": "^1.11.20",
 		"better-sqlite3": "^12.4.1",
 		"dayjs-nuxt": "2.1.11",
-		"effect": "^3.18.0",
+		"effect": "^4.1.7",
 		"marked": "^15.0.12",
 		"nuxt": "^3.19.2",
 		"rehype-autolink-headings": "^7.1.0",

@@ -29,9 +29,8 @@ export default async (req: Request, context: Context) => {
 
     const result = await Effect.runPromise(
       vscoService.getImages().pipe(
-        Effect.withRequestCaching(true),
-        Effect.catchAll((error) => {
-          console.error("VSCO API Error:", error);
+        Effect.catch(() => {
+          console.error("VSCO API request failed");
           return Effect.succeed([] as VscoImage[]);
         }),
       ),

@@ -69,7 +69,7 @@ const fetchLatestPosts = (count: number) =>
 const createPostsEffect = (count: number) =>
   pipe(
     fetchLatestPosts(count),
-    Effect.catchAll((error: unknown) => {
+    Effect.catch((error: unknown) => {
       console.error("Error fetching latest posts:", error);
       return Effect.succeed([]);
     }),

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { useDayjs, useSeo, queryCollection, useAsyncData } from "#imports";
 import type { PostsCollectionItem } from "@nuxt/content";
-import { Effect, pipe, Request, RequestResolver } from "effect";
+import { Effect } from "effect";
 import { computed } from "vue";
 import { useRoute, useRouter } from "vue-router";
 
@@ -41,53 +41,6 @@ class NoPostsError extends Error {
     }
 }
 
-interface FetchPosts
-    extends Request.Request<
-        {
-            items: PostsCollectionItem[];
-            total: number;
-        },
-        Error
-    > {
-    readonly _tag: "FetchPosts";
-    readonly page: number;
-    readonly pageSize: number;
-}
-
-const FetchPosts = Request.tagged<FetchPosts>("FetchPosts");
-
-const FetchPostsResolver = RequestResolver.fromEffect(
-    (
-        request: FetchPosts,
-    ): Effect.Effect<
-        {
-            items: PostsCollectionItem[];
-            total: number;
-        },
-        Error
-    > => {
-        const skip = (request.page - 1) * request.pageSize;
-        const limit = request.pageSize;
-
-        return Effect.tryPromise({
-            try: async () => {
-                const [items, total] = await Promise.all([
-                    queryCollection("posts")
-                        .order("updatedAt", "DESC")
-                        .order("createdAt", "DESC")
-                        .limit(limit)
-                        .skip(skip)
-                        .all(),
-                    queryCollection("posts").count(),
-                ]);
-                return { items, total };
-            },
-            catch: (error) =>
-                new Error(`Error fetching posts: ${String(error)}`),
-        });
-    },
-);
-
 const fetchPostsEffect = (
     page: number,
     pageSize: number,
@@ -98,14 +51,27 @@ const fetchPostsEffect = (
     },
     Error
 > => {
-    return pipe(
-        Effect.request(FetchPosts({ page, pageSize }), FetchPostsResolver),
-        Effect.flatMap(({ items, total }) =>
-            items?.length > 0
-                ? Effect.succeed({ items, total })
-                : Effect.fail(new NoPostsError()),
-        ),
-    );
+    const skip = (page - 1) * pageSize;
+
+    return Effect.tryPromise({
+        try: async () => {
+            const [items, total] = await Promise.all([
+                queryCollection("posts")
+                    .order("updatedAt", "DESC")
+                    .order("createdAt", "DESC")
+                    .limit(pageSize)
+                    .skip(skip)
+                    .all(),
+                queryCollection("posts").count(),
+            ]);
+            if (items.length === 0) throw new NoPostsError();
+            return { items, total };
+        },
+        catch: (error) =>
+            error instanceof NoPostsError
+                ? error
+                : new Error(`Error fetching posts: ${String(error)}`),
+    });
 };
 
 //Pagination stuff

@@ -2,7 +2,7 @@
 import { Effect, pipe, Schedule, Duration, Fiber, Option, Data } from "effect";
 import type { Dayjs } from "dayjs";
 import { useDayjs, useRuntimeConfig } from "#imports";
-import { ref, computed, onMounted, onUnmounted } from "vue";
+import { ref, shallowRef, computed, onMounted, onUnmounted } from "vue";
 
 // --- Types ---
 interface PersonalIdentifier {
@@ -96,7 +96,7 @@ const createTimeUpdateEffect = (
   pipe(
     createTimeEffect(timezone),
     Effect.tap((timeData) => Effect.sync(() => updateCallback(timeData))),
-    Effect.catchAll((error: TimeUpdateError) =>
+    Effect.catch((error: TimeUpdateError) =>
       Effect.logError(`Time update error: ${error.message}`).pipe(
         Effect.as(undefined),
       ),
@@ -110,13 +110,13 @@ const createPeriodicTimeUpdater = (
   pipe(
     createTimeUpdateEffect(timezone, updateCallback),
     Effect.schedule(Schedule.fixed(TIME_UPDATE_INTERVAL)),
-    Effect.forkDaemon,
+    Effect.forkDetach,
   );
 
 // --- State Management ---
 const timeData = ref<TimeData>(createTimeData("--:--:--", "GMT+0"));
-const timeUpdateFiber = ref<
-  Option.Option<Fiber.RuntimeFiber<unknown, unknown>>
+const timeUpdateFiber = shallowRef<
+  Option.Option<Fiber.Fiber<unknown, unknown>>
 >(Option.none());
 
 // --- Computed Properties ---
@@ -157,7 +157,7 @@ const initializeTime = (timezone: string) =>
   pipe(
     createTimeEffect(timezone),
     Effect.tap((initialTime) => Effect.sync(() => updateTimeData(initialTime))),
-    Effect.catchAll((error: TimeUpdateError) =>
+    Effect.catch((error: TimeUpdateError) =>
       Effect.logError(`Time initialization failed: ${error.message}`).pipe(
         Effect.as(undefined),
       ),
@@ -171,21 +171,25 @@ const startTimeUpdates = (timezone: string) =>
       timeUpdateFiber.value = Option.some(fiber);
       return fiber;
     }),
-    Effect.catchAll((error: TimeUpdateError) =>
+    Effect.catch((error: TimeUpdateError) =>
       Effect.logError(`Failed to start time updates: ${error.message}`).pipe(
         Effect.as(undefined),
       ),
     ),
   );
 
-const stopTimeUpdates = () =>
-  Effect.sync(() => {
-    Option.match(timeUpdateFiber.value, {
-      onNone: () => {},
-      onSome: (fiber) => Effect.runPromise(Fiber.interrupt(fiber)),
-    });
-    timeUpdateFiber.value = Option.none();
-  });
+const stopTimeUpdates = () => {
+  const fiber = timeUpdateFiber.value;
+  if (Option.isNone(fiber)) return Effect.void;
+
+  return Fiber.interrupt(fiber.value).pipe(
+    Effect.tap(() =>
+      Effect.sync(() => {
+        timeUpdateFiber.value = Option.none();
+      }),
+    ),
+  );
+};
 
 // --- Lifecycle Management ---
 
@@ -199,7 +203,7 @@ onMounted(() => {
 
 // Clean up when component unmounts
 onUnmounted(() => {
-  Effect.runSync(stopTimeUpdates());
+  void Effect.runPromise(stopTimeUpdates());
 });
 </script>
 

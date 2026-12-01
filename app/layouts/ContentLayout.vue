@@ -99,7 +99,7 @@ const createReadingTimeEffect = (page: PostOrPageItem) =>
             return Effect.succeed(item.rawbody);
         }),
         Effect.flatMap((rawbody) => useReadingTime()(rawbody)),
-        Effect.catchAll(() => Effect.succeed(null)),
+        Effect.catch(() => Effect.succeed(null)),
     );
 
 const joinTags = (tags: readonly string[]): string => tags.join(" － ");

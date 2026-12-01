@@ -29,9 +29,8 @@ export default defineEventHandler(async (event) => {
     // Get the data
     const result = await Effect.runPromise(
       lastfmService.getListeningData().pipe(
-        Effect.withRequestCaching(true),
-        Effect.catchAll((error) => {
-          console.error("Last.fm API Error:", error);
+        Effect.catch(() => {
+          console.error("Last.fm API request failed");
           return Effect.succeed({
             recentTracks: [] as LastfmTrack[],
             frequentRecent: [] as FrequentTrack[],

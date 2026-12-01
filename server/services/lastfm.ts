@@ -1,4 +1,4 @@
-import { Duration, Effect, Option, Schedule } from "effect";
+import { Duration, Effect, Schedule } from "effect";
 import type { Dispatcher } from "undici";
 import { tlsRequest } from "~/../server/services/utils/tlsHandler";
 import type {
@@ -70,14 +70,7 @@ const fetchJson = <T>(url: string): Effect.Effect<T, FetchError | ApiError> => {
 			times: 5,
 			schedule: Duration.seconds(0.5).pipe(Schedule.exponential),
 		}),
-		Effect.catchAll((error) => {
-			if (error instanceof FetchError) {
-				Effect.logError("Fetch error:", error.error);
-			} else if (error instanceof ApiError) {
-				Effect.logError("API error:", error.message);
-			}
-			return Effect.fail(error);
-		}),
+		Effect.tapError(() => Effect.logError("Last.fm fetch failed")),
 	);
 };
 
@@ -94,8 +87,12 @@ export const createLastfmService = ({ apiKey, user }: LastfmConfig) => {
 			apiKey,
 		);
 
-		return fetchJson<{ recenttracks: { track: LastfmTrack[] } }>(url).pipe(
-			Effect.map((res) => res.recenttracks.track),
+		return fetchJson<{ recenttracks?: { track?: LastfmTrack[] } }>(url).pipe(
+			Effect.flatMap((res) =>
+				Array.isArray(res?.recenttracks?.track)
+					? Effect.succeed(res.recenttracks.track)
+					: Effect.fail(new ApiError("Invalid recent tracks response", 502)),
+			),
 			Effect.catchTag("ApiError", (error) =>
 				Effect.fail(
 					new ApiError(
@@ -118,8 +115,12 @@ export const createLastfmService = ({ apiKey, user }: LastfmConfig) => {
 			apiKey,
 		);
 
-		return fetchJson<{ toptracks: { track: LastfmTrack[] } }>(url).pipe(
-			Effect.map((res) => res.toptracks.track),
+		return fetchJson<{ toptracks?: { track?: LastfmTrack[] } }>(url).pipe(
+			Effect.flatMap((res) =>
+				Array.isArray(res?.toptracks?.track)
+					? Effect.succeed(res.toptracks.track)
+					: Effect.fail(new ApiError("Invalid top tracks response", 502)),
+			),
 			Effect.catchTag("ApiError", (error) =>
 				Effect.fail(
 					new ApiError(
@@ -149,10 +150,9 @@ export const createLastfmService = ({ apiKey, user }: LastfmConfig) => {
 			// Process recent tracks to find frequently played
 			const recentPlays = recentTracks
 				.filter((track) => {
-					const utsOption = Option.fromNullable(track.date?.uts);
-					return Option.isSome(utsOption)
-						? Number.parseInt(utsOption.value, 10) * 1000 > threeDaysAgo
-						: false;
+					const uts = track.date?.uts;
+					return uts !== undefined &&
+						Number.parseInt(uts, 10) * 1000 > threeDaysAgo;
 				})
 				.reduce<Record<string, number>>((acc, track) => {
 					const key = `${track.name}-${track.artist.name}`;
@@ -163,19 +163,8 @@ export const createLastfmService = ({ apiKey, user }: LastfmConfig) => {
 			const frequentRecent: FrequentTrack[] = Object.entries(recentPlays)
 				.map(([key, count]) => {
 					const [name, artist] = key.split("-", 2);
-					const nameOption = Option.fromNullable(name);
-					const artistOption = Option.fromNullable(artist);
-
-					if (
-						Option.isSome(nameOption) &&
-						Option.isSome(artistOption) &&
-						count > 2
-					) {
-						return {
-							name: nameOption.value,
-							artist: artistOption.value,
-							playcount: count,
-						};
+					if (name !== undefined && artist !== undefined && count > 2) {
+						return { name, artist, playcount: count };
 					}
 					return null;
 				})
