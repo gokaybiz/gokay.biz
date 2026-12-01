@@ -1,8 +1,8 @@
-import { Duration, Effect, Schedule } from "effect";
+import { Clock, Duration, Effect, Schedule } from "effect";
+import { frequentTracksSince } from "./lastfm/frequentTracks";
 import type { Dispatcher } from "undici";
 import { tlsRequest } from "~/../server/services/utils/tlsHandler";
 import type {
-	FrequentTrack,
 	LastfmResponse,
 	LastfmTrack,
 } from "~/types/lastfm";
@@ -145,38 +145,14 @@ export const createLastfmService = ({ apiKey, user }: LastfmConfig) => {
 				},
 			);
 
-			const threeDaysAgo = Date.now() - Duration.toMillis(Duration.days(3));
-
-			// Process recent tracks to find frequently played
-			const recentPlays = recentTracks
-				.filter((track) => {
-					const uts = track.date?.uts;
-					return uts !== undefined &&
-						Number.parseInt(uts, 10) * 1000 > threeDaysAgo;
-				})
-				.reduce<Record<string, number>>((acc, track) => {
-					const key = `${track.name}-${track.artist.name}`;
-					acc[key] = (acc[key] || 0) + 1;
-					return acc;
-				}, {});
-
-			const frequentRecent: FrequentTrack[] = Object.entries(recentPlays)
-				.map(([key, count]) => {
-					const [name, artist] = key.split("-", 2);
-					if (name !== undefined && artist !== undefined && count > 2) {
-						return { name, artist, playcount: count };
-					}
-					return null;
-				})
-				.filter((item): item is FrequentTrack => item !== null)
-				.sort((a, b) => b.playcount - a.playcount)
-				.slice(0, 10);
+			const now = yield* Clock.currentTimeMillis;
+			const threeDaysAgo = now - Duration.toMillis(Duration.days(3));
 
 			return {
 				recentTracks: recentTracks
 					.filter((track) => track.date?.uts !== undefined)
 					.slice(0, 15),
-				frequentRecent,
+				frequentRecent: frequentTracksSince(recentTracks, threeDaysAgo),
 				topMonthly,
 			};
 		});
