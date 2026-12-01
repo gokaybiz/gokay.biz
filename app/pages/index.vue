@@ -76,7 +76,7 @@ const toggleDarkMode = useDarkMode();
 
 <template>
   <div class="max-w-6xl mx-auto pt-10 doodle">
-    <DarkModeCord :event="() => toggleDarkMode()" />
+    <DarkModeCord @toggle="toggleDarkMode" />
     <div class="mb-12 text-center">
       <h1
         class="text-7xl font-dancing-script font-bold text-primary-600 dark:text-stone-500 mb-4"

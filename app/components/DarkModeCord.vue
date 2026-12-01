@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { type Ref, ref } from "vue";
+import { type Ref, onScopeDispose, ref } from "vue";
 
 type Height = number;
 type ChainState = {
@@ -11,8 +11,9 @@ type ChainState = {
 const props = defineProps<{
     initialHeight?: Height;
     realHeight?: Height;
-    event?: () => void;
 }>();
+
+const emit = defineEmits<{ toggle: [] }>();
 
 const INITIAL_HEIGHT: Height = props.initialHeight || 190;
 const REAL_HEIGHT: Height = props.realHeight || 240;
@@ -42,14 +43,21 @@ const updateState = (stateFn: (s: ChainState) => ChainState): void => {
     chainState.value = stateFn(chainState.value);
 };
 
-const handleClick = (): void => {
-    const expandChain = () => updateState(expand);
-    const contractChain = () => updateState(contract);
+let resetTimer: ReturnType<typeof setTimeout> | undefined;
 
-    expandChain();
-    props.event?.();
-    setTimeout(contractChain, RESET_DELAY);
+const handleClick = (): void => {
+    updateState(expand);
+    emit("toggle");
+    if (resetTimer !== undefined) clearTimeout(resetTimer);
+    resetTimer = setTimeout(() => {
+        resetTimer = undefined;
+        updateState(contract);
+    }, RESET_DELAY);
 };
+
+onScopeDispose(() => {
+    if (resetTimer !== undefined) clearTimeout(resetTimer);
+});
 </script>
 
 <template>

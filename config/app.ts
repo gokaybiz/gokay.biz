@@ -35,7 +35,7 @@ export const appConfig: AppConfig = {
       script: [
         {
           textContent:
-            "(function(){if(localStorage.getItem('themeStyle')==='dark'){document.documentElement.classList.add('dark')}})()",
+            "(function(){try{if(localStorage.getItem('themeStyle')==='dark'){document.documentElement.classList.add('dark')}}catch(_){}})()",
           tagPosition: "head",
           type: "text/javascript",
         },
