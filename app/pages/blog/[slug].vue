@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import {
-    definePageMeta,
     useNormalizePath,
     useAsyncData,
     createError,
@@ -11,13 +10,6 @@ import { computed, watch } from "vue";
 import { useContentData } from "~/composables/useContentData";
 
 import ContentLayout from "~/layouts/ContentLayout.vue";
-
-definePageMeta({
-    pageTransition: {
-        name: "page",
-        mode: "out-in",
-    },
-});
 
 const route = useRoute();
 const normalizePath = useNormalizePath();

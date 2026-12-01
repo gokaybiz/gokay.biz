@@ -3,7 +3,6 @@
 
 html,
 body {
-    scroll-behavior: smooth;
     scroll-padding: 16px;
     scrollbar-gutter: stable;
 }

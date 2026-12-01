@@ -46,9 +46,6 @@ export const appConfig: AppConfig = {
         },
       ],
     },
-    pageTransition: {
-      name: "fade",
-      mode: "out-in",
-    },
+    pageTransition: false,
   },
 };

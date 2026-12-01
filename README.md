@@ -19,9 +19,10 @@ The focused browser regressions use the development-only Playwright dependency a
 pnpm exec playwright install chromium
 BASE_URL=http://127.0.0.1:4313 pnpm run test:profile-clock:browser
 BASE_URL=http://127.0.0.1:4313 pnpm run test:profile-avatar:browser
+BASE_URL=http://127.0.0.1:4313 pnpm run test:navigation:browser
 ```
 
-The clock test holds Nuxt scripts while the visible clock ticks, then checks hydration with the avatar pending and clock cleanup across real SPA navigation. The avatar tests cover early SSR requests, opposing curtains, already-loaded photos, no-JavaScript rendering, reduced motion, and the static failure sketch.
+The clock test holds Nuxt scripts while the visible clock ticks, then checks hydration with the avatar pending and clock cleanup across real SPA navigation. The avatar tests cover early SSR requests, opposing curtains, already-loaded photos, no-JavaScript rendering, reduced motion, and the static failure sketch. Navigation checks cover prompt paint after content readiness, mobile scroll resets, history restoration, and anchor destinations.
 
 ## Development Server
 
