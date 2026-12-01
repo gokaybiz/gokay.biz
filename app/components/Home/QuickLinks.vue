@@ -6,7 +6,7 @@ defineProps({
 
 <template>
     <div
-        class="cord-quick-links grid grid-cols-2 w-full gap-8 mt-10 md:w-auto md:grid-cols-3 md:gap-7 md:mt-0 md:-ml-60 md:pr-8"
+        class="grid grid-cols-2 w-full gap-8 mt-10 md:w-auto md:grid-cols-3 md:gap-7 md:mt-0 md:-ml-60 md:pr-8"
     >
         <NuxtLink
             v-for="link in links"

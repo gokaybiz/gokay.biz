@@ -13,11 +13,11 @@ pnpm install --frozen-lockfile
 
 Copy `.env.example` to `.env` for local development. Run `pnpm typecheck` to check the application and `pnpm generate` to build the prerendered site that Netlify publishes from `dist/`.
 
-Run the optional Chromium checks against a running dev server or production preview. They hold the avatar request open while checking the clock and exercise the theme cord with touch, keyboard and reduced motion. `BASE_URL` defaults to `http://127.0.0.1:3000`; if you customized `NUXT_PUBLIC_AVATAR_URL`, export the same value for the clock test.
+Run the profile-clock regression against a running dev server or production preview. It holds the avatar request open while checking the clock in Chromium. `BASE_URL` defaults to `http://127.0.0.1:3000`; if you customized `NUXT_PUBLIC_AVATAR_URL`, export the same value for the test.
 
 ```bash
 pnpm exec playwright install chromium  # once
-BASE_URL=http://127.0.0.1:3000 pnpm test:browser
+BASE_URL=http://127.0.0.1:3000 pnpm test:browser:profile-clock
 ```
 
 ## Development Server
