@@ -8,7 +8,7 @@ export class LiveFeedError extends Schema.TaggedError<LiveFeedError>()("LiveFeed
 
 export interface LiveFeedTransportService {
 	readonly requestJson: (url: string, headers?: Record<string, string>) => Effect.Effect<unknown, LiveFeedError>;
-	readonly head: (url: string) => Effect.Effect<string, LiveFeedError>;
+	readonly head: (url: string, headers?: Record<string, string>) => Effect.Effect<string, LiveFeedError>;
 }
 
 export class LiveFeedTransport extends Context.Service<LiveFeedTransport, LiveFeedTransportService>()(
@@ -28,9 +28,9 @@ export class LiveFeedTransport extends Context.Service<LiveFeedTransport, LiveFe
 				? cause
 				: new LiveFeedError({ message: "Upstream request failed" }),
 		}),
-		head: (url) => Effect.tryPromise({
+		head: (url, headers) => Effect.tryPromise({
 			try: async (signal) => {
-				const response = await fetch(url, { method: "HEAD", redirect: "follow", signal });
+				const response = await fetch(url, { method: "HEAD", redirect: "follow", signal, headers });
 				if (!response.ok) throw new LiveFeedError({ message: "Media redirect failed", status: response.status });
 				return response.url;
 			},

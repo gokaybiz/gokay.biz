@@ -1,6 +1,6 @@
 import { Effect } from "effect";
 import type { Context, Config } from "@netlify/functions";
-import { createVscoService } from "@@/server/services/vsco";
+import { createVscoService, resolveVscoUsername } from "@@/server/services/vsco";
 import { LiveFeedTransport } from "@@/server/services/liveFeedTransport";
 import { presentPhotos } from "@@/server/services/liveFeeds";
 import { createResponse, isValidMethod } from "../utils";
@@ -11,7 +11,7 @@ export default async (req: Request, _context: Context) => {
 	if (req.method === "OPTIONS") return createResponse(null, 200);
 	if (!isValidMethod(req.method)) return createResponse({ error: "Method not allowed" }, 405);
 
-	const username = process.env.NUXT_PUBLIC_VSCO_USER || process.env.VSCO_USER || "gokaybiz";
+	const username = resolveVscoUsername(process.env.NUXT_PUBLIC_VSCO_USER, process.env.VSCO_USER);
 	const service = createVscoService({ username });
 	const result = await Effect.runPromise(presentPhotos(service.getImages()).pipe(Effect.provide(LiveFeedTransport.live)), { signal: req.signal });
 	return createResponse(result, 200);

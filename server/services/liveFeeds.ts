@@ -3,6 +3,7 @@ import { frequentTracksSince } from "./lastfm/frequentTracks";
 import { decodeUpstream, LiveFeedError, LiveFeedTransport } from "./liveFeedTransport";
 import type { FrequentTrack, LastfmResponse, LastfmTrack } from "~/types/lastfm";
 import type { VscoImage } from "~/types/vsco";
+import { normalizeVscoMediaUrl, vscoApiHeaders, vscoMediaHeaders } from "./vscoHttp";
 
 const StringOrNumber = Schema.Union([Schema.Number, Schema.NumberFromString]);
 const retryLastfm = <A>(effect: Effect.Effect<A, LiveFeedError>) => effect.pipe(Effect.retry({
@@ -104,6 +105,7 @@ export const loadPhotos = (username: string, siteIdCache: { value?: number } = {
 		let siteId = siteIdCache.value;
 		if (siteId === undefined) {
 			const sitesRaw = yield* retryVsco(transport.requestJson(vscoUrl("2.0", "sites", { subdomain: username }), {
+				...vscoApiHeaders(username),
 				Authorization: "Bearer 7356455548d0a1d886db010883388d08be84d0c9",
 			}));
 			const sites = yield* decodeSitesResponse(sitesRaw);
@@ -117,6 +119,7 @@ export const loadPhotos = (username: string, siteIdCache: { value?: number } = {
 		let cursor: string | undefined;
 		while (true) {
 			const raw = yield* retryVsco(transport.requestJson(vscoUrl("3.0", "medias/profile", { site_id: siteId, ...(cursor ? { cursor } : {}) }), {
+				...vscoApiHeaders(username),
 				Authorization: "Bearer 7356455548d0a1d886db010883388d08be84d0c9",
 			}));
 			const page = yield* decodeMediaResponse(raw);
@@ -133,7 +136,11 @@ export const loadPhotos = (username: string, siteIdCache: { value?: number } = {
 			const date = image.capture_date ?? image.upload_date;
 			return date === undefined ? [] : [{ url: image.responsive_url, date }];
 		});
-		return yield* Effect.all(images.map((image) => transport.head(image.url).pipe(
+		return yield* Effect.all(images.map((image) => Effect.try({
+			try: () => normalizeVscoMediaUrl(image.url),
+			catch: (cause) => cause instanceof LiveFeedError ? cause : new LiveFeedError({ message: "Invalid VSCO media URL" }),
+		}).pipe(
+			Effect.flatMap((url) => transport.head(url, vscoMediaHeaders)),
 			Effect.map((url) => ({ photo_url: url, date: image.date })),
 		)), { concurrency: 8 }).pipe(Effect.map((resolved) => resolved.sort((a, b) => b.date - a.date)));
 	});
