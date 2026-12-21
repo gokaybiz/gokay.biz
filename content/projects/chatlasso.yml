@@ -1,0 +1,13 @@
+title: ChatLasso
+description: >
+  A conversation assistant for WhatsApp and Telegram that summarizes chats, answers questions about earlier messages, drafts replies, and saves notes.
+  Messaging drivers and language model providers are interchangeable, with access scoped to explicitly selected accounts and conversations.
+techs:
+  - TypeScript
+  - Node.js
+  - Effect
+  - SQLite
+links:
+  - type: github
+    url: https://github.com/gokaybiz/chatlasso
+status: active
