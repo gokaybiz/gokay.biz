@@ -4,6 +4,7 @@ import { decodeUpstream, LiveFeedError, LiveFeedTransport } from "./liveFeedTran
 import type { FrequentTrack, LastfmResponse, LastfmTrack } from "~/types/lastfm";
 import type { VscoImage } from "~/types/vsco";
 import { normalizeVscoMediaUrl, vscoApiHeaders, vscoMediaHeaders } from "./vscoHttp";
+import { stageVscoFailure } from "./vscoDiagnostics";
 
 const StringOrNumber = Schema.Union([Schema.Number, Schema.NumberFromString]);
 const retryLastfm = <A>(effect: Effect.Effect<A, LiveFeedError>) => effect.pipe(Effect.retry({
@@ -107,10 +108,10 @@ export const loadPhotos = (username: string, siteIdCache: { value?: number } = {
 			const sitesRaw = yield* retryVsco(transport.requestJson(vscoUrl("2.0", "sites", { subdomain: username }), {
 				...vscoApiHeaders(username),
 				Authorization: "Bearer 7356455548d0a1d886db010883388d08be84d0c9",
-			}));
-			const sites = yield* decodeSitesResponse(sitesRaw);
+			})).pipe(Effect.mapError((error) => stageVscoFailure(error, "site-lookup")));
+			const sites = yield* decodeSitesResponse(sitesRaw).pipe(Effect.mapError((error) => stageVscoFailure(error, "site-lookup")));
 			siteId = sites.sites[0]?.id;
-			if (siteId === undefined) return yield* new LiveFeedError({ message: "VSCO site not found" });
+			if (siteId === undefined) return yield* new LiveFeedError({ message: "VSCO site not found", stage: "site-lookup", kind: "unknown" });
 			siteIdCache.value = siteId;
 		}
 
@@ -121,8 +122,8 @@ export const loadPhotos = (username: string, siteIdCache: { value?: number } = {
 			const raw = yield* retryVsco(transport.requestJson(vscoUrl("3.0", "medias/profile", { site_id: siteId, ...(cursor ? { cursor } : {}) }), {
 				...vscoApiHeaders(username),
 				Authorization: "Bearer 7356455548d0a1d886db010883388d08be84d0c9",
-			}));
-			const page = yield* decodeMediaResponse(raw);
+			})).pipe(Effect.mapError((error) => stageVscoFailure(error, "media-list")));
+			const page = yield* decodeMediaResponse(raw).pipe(Effect.mapError((error) => stageVscoFailure(error, "media-list")));
 			media.push(...page.media);
 			const next = page.previous_cursor;
 			if (!next || cursors.has(next)) break;
@@ -138,9 +139,9 @@ export const loadPhotos = (username: string, siteIdCache: { value?: number } = {
 		});
 		return yield* Effect.all(images.map((image) => Effect.try({
 			try: () => normalizeVscoMediaUrl(image.url),
-			catch: (cause) => cause instanceof LiveFeedError ? cause : new LiveFeedError({ message: "Invalid VSCO media URL" }),
+			catch: (cause) => cause instanceof LiveFeedError ? stageVscoFailure(cause, "image-head") : new LiveFeedError({ message: "Invalid VSCO media URL", stage: "image-head", kind: "invalid-schema" }),
 		}).pipe(
-			Effect.flatMap((url) => transport.head(url, vscoMediaHeaders)),
+			Effect.flatMap((url) => transport.head(url, vscoMediaHeaders).pipe(Effect.mapError((error) => stageVscoFailure(error, "image-head")))),
 			Effect.map((url) => ({ photo_url: url, date: image.date })),
 		)), { concurrency: 8 }).pipe(Effect.map((resolved) => resolved.sort((a, b) => b.date - a.date)));
 	});
@@ -148,6 +149,11 @@ export const loadPhotos = (username: string, siteIdCache: { value?: number } = {
 export const emptySongs = (): LastfmResponse => ({ recentTracks: [], frequentRecent: [], topMonthly: [] });
 export const presentSongs = (program: Effect.Effect<LastfmResponse, LiveFeedError, LiveFeedTransport>) =>
 	program.pipe(Effect.catch(() => Effect.succeed(emptySongs())));
-export const presentPhotos = (program: Effect.Effect<VscoImage[], LiveFeedError, LiveFeedTransport>) =>
-	program.pipe(Effect.catch(() => Effect.succeed([])));
+export const presentPhotos = (
+	program: Effect.Effect<VscoImage[], LiveFeedError, LiveFeedTransport>,
+	onFailure: (error: LiveFeedError) => void = () => undefined,
+) => program.pipe(Effect.catch((error) => {
+	onFailure(error);
+	return Effect.succeed([]);
+}));
 export type { FrequentTrack, LastfmTrack };
