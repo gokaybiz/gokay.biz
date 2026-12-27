@@ -1,6 +1,7 @@
 <script lang="ts" setup>
 import { useRoute } from "#imports";
 import { ref } from "vue";
+import { useProfile } from "~/composables/useProfile";
 import badgeSvg from "~/assets/ink/button-88.svg?raw";
 
 interface NavigationLink {
@@ -11,11 +12,13 @@ interface NavigationLink {
 
 defineProps<{ links: readonly NavigationLink[] }>();
 const route = useRoute();
+const profile = useProfile();
+const badgeWebsite = profile.value?.website;
 const copied = ref(false);
 const fallback = ref(false);
 const textarea = ref<HTMLTextAreaElement | null>(null);
 const badgeUrl = `data:image/svg+xml;base64,${btoa(String.fromCharCode(...new TextEncoder().encode(badgeSvg)))}`;
-const html = `<a href="https://gokay.biz" aria-label="Gökay.biz site button"><img src="${badgeUrl}" width="88" height="31" alt="Gökay.biz"></a>`;
+const html = `<a href="${badgeWebsite}" aria-label="Gökay.biz site button"><img src="${badgeUrl}" width="88" height="31" alt="Gökay.biz"></a>`;
 async function copyBadge() {
     copied.value = false;
     try {
@@ -44,9 +47,9 @@ async function copyBadge() {
                 <span>{{ link.title }}</span>
             </NuxtLink>
         </nav>
-        <section class="badge-widget" aria-labelledby="badge-title">
+        <section v-if="badgeWebsite" class="badge-widget" aria-labelledby="badge-title">
             <h2 id="badge-title">Link to me</h2>
-            <a class="badge-preview" href="https://gokay.biz" aria-label="Gökay.biz site button">
+            <a class="badge-preview" :href="badgeWebsite" aria-label="Gökay.biz site button">
                 <img :src="badgeUrl" width="88" height="31" alt="Gökay.biz" />
             </a>
             <button type="button" class="badge-copy" aria-live="polite" @click="copyBadge">

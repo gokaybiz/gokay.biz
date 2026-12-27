@@ -552,13 +552,19 @@ html.dark .content-page article.tutorial pre{background:#201f2e!important;color:
 .cv-role{margin-top:3px;font-weight:bold}
 .cv-city{display:none;color:var(--muted);font-weight:normal}
 @media screen and (max-width:490px){.cv-city{display:inline}}
-.cv-links{display:flex;flex-wrap:wrap;gap:4px 15px;margin:10px 0 15px;font:12px/1.5 var(--mono)}
+.cv-links{display:flex;flex-wrap:wrap;gap:4px 13px;margin:10px 0 15px;font:12px/1.5 var(--mono);overflow-wrap:anywhere}
 .cv-summary{margin-bottom:10px}
-.cv-section{margin-top:16px}
+.cv-section{margin-top:21px}
 .cv-section h2{display:flex;align-items:center;gap:12px;margin:0 0 7px;font-size:26px}
 .cv-section h2:after{content:"";height:7px;flex:1;background:url("/ink/rule.svg") center/100% 100% no-repeat;filter:var(--draw)}
-.cv-section h3{margin:9px 0 4px;font:700 15px/1.4 Verdana,Arial,sans-serif;letter-spacing:0}
-.cv-section p+p{margin-top:5px}
+.cv-section h3{display:flex;justify-content:space-between;align-items:baseline;gap:4px 12px;margin:9px 0 5px;font:700 16px/1.45 Verdana,Arial,sans-serif;letter-spacing:0}
+.cv-section p+p{margin-top:7px}
+.cv-section h3 time{flex:none;color:var(--muted);font:13px/1.4 var(--mono);white-space:nowrap}
+.cv-entry+.cv-entry{margin-top:12px}
+.cv-document .cv-published{font-size:13px;color:var(--muted)}
+.cv-published a{display:inline-block}
+.cv-document p{overflow-wrap:anywhere}
+@media (max-width:490px){.cv-section h3{flex-wrap:wrap}.cv-section h3 time{width:100%;font-size:12px}.cv-heading h1{line-height:1.2}}
 @media (max-width:980px){.lane .badge-widget{display:none}.cv-heading h1{font-size:36px}}
 @page resume{size:A4;margin:13mm 16mm}
 @media print{

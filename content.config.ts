@@ -65,21 +65,36 @@ export const PageSchema = z.object({
     url: z.string().url(),
   }).optional(),
   cv: z.object({
-    contactLabel: z.string().min(1),
     projectGroups: z.array(z.object({
       title: z.string().min(1),
       projectIds: z.array(z.string().min(1)),
-      entries: z.array(z.object({ title: z.string().min(1), description: z.string().min(1) })).optional(),
+      entries: z.array(z.object({
+        title: z.string().min(1),
+        description: z.string().min(1),
+        links: z.array(z.object({ title: z.string().min(1), url: z.string().url() })).optional(),
+      })).optional(),
     })),
-    sections: z.object({ work: z.string().min(1), tools: z.string().min(1), education: z.string().min(1) }),
+    sections: z.object({
+      experience: z.string().min(1),
+      tools: z.string().min(1),
+      education: z.string().min(1),
+    }),
+    experience: z.array(z.object({
+      title: z.string().min(1),
+      dates: z.string().min(1),
+      details: z.array(z.string().min(1)),
+      researchIds: z.array(z.string().min(1)).optional(),
+    })),
+    languages: z.array(z.string().min(1)),
     tools: z.array(z.string().min(1)),
-    education: z.object({ institution: z.string().min(1), location: z.string().min(1), program: z.string().min(1) }),
+    education: z.object({ institution: z.string().min(1), location: z.string().min(1), dates: z.string().min(1), program: z.string().min(1) }),
   }).optional(),
 });
 
 export const ProfileSchema = z.object({
   name: z.string().min(1),
   role: z.string().min(1),
+  website: z.string().url(),
   github: z.string().url(),
   linkedin: z.string().url(),
   email: z.string().url(),
@@ -107,9 +122,11 @@ export const ProjectSchema = z.object({
   category: ProjectCategoryEnum,
   order: z.number().int().positive(),
   summary: z.string().min(1).optional(),
+  cvSummary: z.string().min(1).optional(),
   featured: z.number().int().positive().optional(),
   links: z.array(z.object({
     type: ProjectLinkTypeEnum,
+    year: z.number().int().min(1000).max(9999).optional(),
     url: z.string().refine((url) => (url.startsWith("/") && !url.startsWith("//")) || (url.startsWith("https://") && z.url().safeParse(url).success), "Expected an internal path or HTTPS URL"),
   })).default([]),
 });
@@ -121,6 +138,7 @@ export type ProjectLinkType = z.infer<typeof ProjectLinkTypeEnum>;
 export type ProjectLink = {
   type: ProjectLinkType;
   url: string;
+  year?: number;
 };
 
 // Content configuration

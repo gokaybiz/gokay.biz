@@ -26,23 +26,36 @@ test("résumé, sidebar badge fallback, and unavailable photo frames", { skip: !
     assert.deepEqual(await desktop.locator('nav[aria-label="Main"] a').allTextContents(), ["Home", "Résumé", "Projects", "Blog", "About", "Photos", "Songs", "Contact"]);
     assert.equal(await desktop.locator('.menu [aria-current="page"]').getAttribute("href"), "/cv");
     assert.equal(await desktop.locator('.menu [download], .menu a[href$=".pdf"]').count(), 0);
-    assert.equal(await desktop.getByRole("heading", { name: "Research data projects" }).count(), 1);
-    assert.equal(await desktop.locator('.cv-section a[href="https://github.com/gokaybiz/radphysbio"]').textContent(), "RadPhysBio");
-    assert.equal(await desktop.locator(".cv-section strong").filter({ hasText: "RadBioBase" }).count(), 1);
+    for (const heading of ["Experience", "Projects & open source", "Tools", "Education & languages"]) assert.equal(await desktop.getByRole("heading", { name: heading }).count(), 1, `${heading} section is present`);
+    assert.equal(await desktop.locator('.cv-links a[href="https://gokay.biz"]').textContent(), "gokay.biz");
+    assert.equal(await desktop.locator('.cv-links a[href="https://github.com/gokaybiz"]').textContent(), "github.com/gokaybiz");
+    assert.equal(await desktop.locator('.cv-links a[href="https://www.linkedin.com/in/gokaybiz/"]').textContent(), "linkedin.com/in/gokaybiz");
+    assert.equal(await desktop.locator('.cv-links a[href="/contact"]').textContent(), "gokay.biz/contact");
+    const metadata = JSON.parse(await desktop.locator('script[data-hid="structured-data"]').innerText());
+    const socialUrls = await desktop.locator('.cv-links a[target="_blank"]').evaluateAll((links) => links.map((link) => link.getAttribute("href")));
+    assert.deepEqual(metadata.author.sameAs, socialUrls);
+    assert.deepEqual(await desktop.locator(".cv-entry time").allTextContents(), ["2026", "2019–2023"]);
+    const papers = await desktop.locator(".cv-published a").evaluateAll((links) =>
+      links.map((link) => [link.textContent, link.getAttribute("href")]),
+    );
+    assert.deepEqual(papers, [
+      ["RadPhysBio (2024)", "https://doi.org/10.3390/ijms25094729"],
+      ["RadBioBase (2022)", "https://doi.org/10.3390/antiox11112286"],
+      ["NaturaProDB (2021)", "https://doi.org/10.1155/2021/9993518"],
+    ]);
+    assert.equal(await desktop.locator('.cv-document a[href="https://github.com/TaTo30/vue-pdf/pull/37"]').count(), 1);
+    assert.equal(await desktop.locator('.cv-document a[href="https://github.com/TaTo30/vue-pdf/pull/39"]').count(), 1);
     assert.equal(await desktop.locator('a[download], a[href$=".pdf"]').count(), 0);
     const removed = await desktop.request.get(`${baseUrl}/Gokay-Biz-CV.pdf`);
     assert.doesNotMatch(removed.headers()["content-type"] ?? "", /application\/pdf/i);
     assert.notEqual((await removed.body()).subarray(0, 5).toString(), "%PDF-");
-    assert.deepEqual(await desktop.locator(".cv-links a").allTextContents(), ["Contact"]);
-    assert.equal(await desktop.locator('.cv-links a[href="/contact"]').count(), 1);
-    assert.equal(await desktop.locator('.cv-links a[href*="github"], .cv-links a[href*="linkedin"], .cv-links a[href^="mailto:"]').count(), 0);
-    const cvTitles = await desktop.locator(".cv-section").first().locator("p a, p strong").allTextContents();
-    for (const title of ["RadPhysBio", "RadBioBase", "NaturaProDB", "ChatLasso", "JobHunt", "Swedish Anki Deck", "Booking notifications"]) {
+    const cvTitles = await desktop.locator(".cv-section").locator("p a, p strong").allTextContents();
+    for (const title of ["RadPhysBio", "RadBioBase", "NaturaProDB", "ChatLasso", "JobHunt", "Swedish Anki Deck", "VuePDF"]) {
       assert.ok(cvTitles.includes(title), `résumé includes ${title}`);
     }
     const directoryResponse = await desktop.request.get(`${baseUrl}/projects`);
     const directoryHtml = await directoryResponse.text();
-    for (const title of cvTitles.filter((title) => title !== "Booking notifications")) {
+    for (const title of ["RadPhysBio", "RadBioBase", "NaturaProDB", "ChatLasso", "JobHunt", "Swedish Anki Deck"]) {
       assert.ok(directoryHtml.includes(`>${title}</h2>`), `directory includes résumé project ${title}`);
     }
     assert.match(directoryHtml, /href="https:\/\/github\.com\/gokaybiz\/radphysbio(?:\?[^\"]*)?"/);
@@ -86,6 +99,8 @@ test("résumé, sidebar badge fallback, and unavailable photo frames", { skip: !
     await mobile.getByRole("heading", { name: "Gökay Mehmet Biz" }).waitFor();
     assert.equal(await mobile.locator(".badge-widget").isVisible(), false);
     assert.ok(await mobile.locator("html").evaluate((root) => root.scrollWidth <= root.clientWidth));
+    await mobile.setViewportSize({ width: 320, height: 800 });
+    assert.ok(await mobile.locator("html").evaluate((root) => root.scrollWidth <= root.clientWidth), "320px CV has no horizontal overflow");
 
     const photos = await browser.newPage({ viewport: { width: 1100, height: 900 } });
     // Enter through client navigation so Playwright intercepts the feed as well as the media.

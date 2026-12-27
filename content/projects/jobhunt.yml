@@ -1,4 +1,5 @@
 title: 'JobHunt'
+cvSummary: 'Built a Python and PostgreSQL service that collects jobs across boards, removes duplicates and ranks results locally. Its MCP server retains the full ads and source links.'
 description: 'I built a job search service that keeps the original ads and their links, combines duplicate listings and ranks the results with a local model. I can query it through an MCP server.'
 summary: 'JobHunt groups duplicate ads, ranks them locally and keeps each original listing a click away.'
 order: 2

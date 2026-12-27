@@ -7,4 +7,5 @@ techs:
   - PostgreSQL
 links:
   - type: paper
+    year: 2022
     url: https://doi.org/10.3390/antiox11112286

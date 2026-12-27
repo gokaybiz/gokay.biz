@@ -1,4 +1,5 @@
 title: 'ChatLasso'
+cvSummary: 'Built one TypeScript backend for WhatsApp and Telegram. It checks access by conversation before summarizing messages or drafting replies.'
 description: 'I wrote one backend for WhatsApp and Telegram. It can summarize a chat or dig up an old message from a conversation you choose.'
 summary: 'I wrote one backend for WhatsApp and Telegram. It can summarize a chat or dig up an old message from a conversation you choose.'
 order: 6
