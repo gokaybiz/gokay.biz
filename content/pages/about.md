@@ -3,7 +3,7 @@ title: About me
 description: I’m Gökay Mehmet Biz. I write code for a living and, apparently, for my Swedish homework.
 createdAt: '2023-01-27T20:39:11.299Z'
 reuse:
-  message: Feel free to learn from and remix my posts. Please credit Gökay Mehmet Biz and link back to
+  message: 'Feel free to learn from and remix my blog posts. Please include my name and a link to this site. For example:'
   url: https://gokay.biz
 desk:
   - label: OS

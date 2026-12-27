@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useProfile } from "~/composables/useProfile";
 import type {
     PostsCollectionItem,
     PagesCollectionItem,
@@ -113,6 +114,7 @@ const isAboutPage = computed(() => route.path === "/about");
 const isContactPage = computed(() => route.path === "/contact");
 const cv = computed(() => "cv" in props.page ? props.page.cv : undefined);
 const deskItems = computed(() => ("desk" in props.page ? props.page.desk ?? [] : []));
+const profile = useProfile();
 const reuse = computed(() => "reuse" in props.page ? props.page.reuse : undefined);
 const estimatedReadingTime = computed(() => {
     if (!props.page) return null;
@@ -242,8 +244,10 @@ watchEffect(() => {
             <CvDocument v-if="cv" :cv="cv"><slot /></CvDocument>
             <slot v-else />
         </article>
-        <p v-if="isAboutPage && reuse" class="reuse" id="reuse">
-            {{ reuse.message }} <NuxtLink :to="reuse.url">gokay.biz</NuxtLink>.
-        </p>
+        <section v-if="isAboutPage && reuse" id="reuse" class="reuse" aria-labelledby="reuse-title">
+            <h2 id="reuse-title">Reuse with credit</h2>
+            <p>{{ reuse.message }}</p>
+            <p>Adapted from a post by {{ profile?.name }} on <NuxtLink :to="reuse.url">gokay.biz</NuxtLink>.</p>
+        </section>
     </div>
 </template>

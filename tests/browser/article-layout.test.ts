@@ -193,7 +193,10 @@ test("article TOC, heading anchors, and codebars remain reference-shaped and acc
       assert.deepEqual(aboutHeadingStyle, { color: "rgb(244, 239, 249)", decoration: "none" });
       await page.locator('footer a[href="/about#reuse"]').click();
       await page.waitForURL(`${baseUrl}/about#reuse`);
-      assert.equal(await page.locator("#reuse").isVisible(), true);
+      const reuse = page.getByRole("region", { name: "Reuse with credit" });
+      await reuse.getByRole("heading", { name: "Reuse with credit" }).waitFor();
+      assert.match(await reuse.innerText(), /Adapted from a post by Gökay Mehmet Biz/);
+      assert.equal(await reuse.getByRole("link").getAttribute("href"), "https://gokay.biz");
       assert.equal(await page.evaluate(() => location.hash), "#reuse");
       assert.deepEqual(warnings, []);
       await context.close();

@@ -297,7 +297,10 @@ html.dark .content-page article.tutorial pre{background:#201f2e!important;color:
 .story p+p,.tutorial p+p{margin-top:11px}
 .story p+h2{margin-top:20px}
 .story h2:target{color:var(--red)}
-.reuse{border-top:1px dashed var(--dash);margin-top:22px;padding-top:16px;font-size:13px;color:var(--muted)}
+.reuse{border-top:1px dashed var(--dash);margin-top:22px;padding-top:16px;font-size:15px;line-height:1.6}
+.reuse h2{font-size:27px}
+.reuse:target h2{color:var(--red)}
+.reuse p{margin-top:6px}
 .about-rail,.contact-rail{min-width:0;padding-left:22px;border-left:1px dashed var(--dash)}
 .about-rail .identity,.contact-rail .identity{text-align:center}
 .about-rail .about-facts{margin-top:20px;border-top:1px dashed var(--dash);padding-top:16px}
