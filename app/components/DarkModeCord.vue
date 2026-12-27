@@ -47,7 +47,7 @@ onScopeDispose(() => {
   pointer-events: none;
 }
 @media (min-width: 896px) {
-  .theme-cord { --cord-length: 28px; }
+  .theme-cord { --cord-length: 34px; }
 }
 .cord-line {
   position: absolute;

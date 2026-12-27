@@ -374,7 +374,7 @@ html.dark .content-page article.tutorial pre{background:#201f2e!important;color:
  .status:after{right:-12px}
 }
 @media screen and (min-width:896px){
- .identity:after{left:auto;right:calc(50% + 45px);transform:scaleX(-1)}
+ :is(.homepage,.contact-rail) .identity:after{left:auto;right:calc(50% + 45px);transform:scaleX(-1)}
 }
 @media screen and (max-width:980px){
  .site{padding-inline:20px}
