@@ -81,8 +81,6 @@ const processedPosts = computed(() =>
         <div class="quick">
           <NuxtLink to="/cv">View my résumé</NuxtLink>
           <i aria-hidden="true">/</i>
-          <a href="/Gokay-Biz-CV.pdf" download="Gokay-Biz-CV.pdf"><Icon name="ph:floppy-disk" aria-hidden="true" /> CV (PDF)</a>
-          <i aria-hidden="true">/</i>
           <NuxtLink to="/contact">Get in touch</NuxtLink>
         </div>
       </section>

@@ -6,4 +6,4 @@ createdAt: '2025-05-25T20:39:11.299Z'
 
 <span id="where-to-find-me">Reach out via any of these channels:</span> <SocialLinks/>
 
-You can also read my [résumé](/cv) or [download the printable CV (PDF)](/Gokay-Biz-CV.pdf).
+You can also read my [résumé](/cv).

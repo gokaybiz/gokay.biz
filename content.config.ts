@@ -67,7 +67,6 @@ export const PageSchema = z.object({
   cv: z.object({
     name: z.string().min(1),
     role: z.string().min(1),
-    pdf: z.object({ label: z.string().min(1), href: z.string().min(1), download: z.string().min(1) }),
     links: z.array(z.object({ label: z.string().min(1), url: z.string().url() })),
     sections: z.object({ work: z.string().min(1), tools: z.string().min(1), education: z.string().min(1) }),
     workGroups: z.array(z.object({

@@ -60,8 +60,8 @@ test("project categories, fragment targets, and curated home projects render fro
     assert.deepEqual((await page.locator(".slide h3").allTextContents()).map((title) => title.trim()), ["RadPhysBio", "Swedish Anki Deck", "ChatLasso", "JobHunt", "Pixelator"]);
     assert.match(await page.locator(".slide-description").first().innerText(), /co-authored the paper/);
     assert.deepEqual(await page.locator(".quick a").evaluateAll((links) => links.map((link) => link.getAttribute("href"))),
-      ["/cv", "/Gokay-Biz-CV.pdf", "/contact"]);
-    assert.equal(await page.locator(".quick a[download]").count(), 1);
+      ["/cv", "/contact"]);
+    assert.equal(await page.locator('.quick a[download], a[href$=".pdf"]').count(), 0);
     assert.equal(await page.locator('.slide .jump a[href="/projects#jobhunt"]').textContent(), "How it works");
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto(`${baseUrl}/projects`, { waitUntil: "domcontentloaded" });
@@ -87,6 +87,8 @@ test("project categories, fragment targets, and curated home projects render fro
     await waitForHydration(page);
     assert.equal(await page.locator("#where-to-find-me").count(), 1);
     assert.equal(await page.locator(".contact-body .social-link").count(), 3);
+    assert.equal(await page.locator('.contact-body a[href="/cv"]').count(), 1);
+    assert.equal(await page.locator('a[download], a[href$=".pdf"]').count(), 0);
     await page.goto(`${baseUrl}/cv`, { waitUntil: "domcontentloaded" });
     await waitForHydration(page);
     assert.equal((await page.locator(".cv-city span").innerText()), await page.locator(".zone").innerText());

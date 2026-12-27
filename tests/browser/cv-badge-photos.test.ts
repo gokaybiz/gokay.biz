@@ -8,7 +8,7 @@ const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR
 test("résumé, sidebar badge fallback, and unavailable photo frames", { skip: !baseUrl, timeout: 60_000 }, async () => {
   const browser = await chromium.launch({ headless: true });
   try {
-    const desktop = await browser.newPage({ viewport: { width: 1200, height: 900 }, acceptDownloads: true });
+    const desktop = await browser.newPage({ viewport: { width: 1200, height: 900 } });
     const pageWarnings: string[] = [];
     desktop.on("console", (message) => { if (message.type() === "warning" || message.type() === "error") pageWarnings.push(message.text()); });
     desktop.on("pageerror", (error) => pageWarnings.push(error.message));
@@ -22,11 +22,10 @@ test("résumé, sidebar badge fallback, and unavailable photo frames", { skip: !
     assert.equal(await desktop.getByRole("heading", { name: "Research data projects" }).count(), 1);
     assert.equal(await desktop.locator('.cv-section a[href="https://github.com/gokaybiz/radphysbio"]').textContent(), "RadPhysBio");
     assert.equal(await desktop.locator(".cv-section strong").filter({ hasText: "RadBioBase" }).count(), 1);
-    const pdfLink = desktop.locator('a[href="/Gokay-Biz-CV.pdf"]');
-    assert.equal(await pdfLink.count(), 1);
-    const downloadPromise = desktop.waitForEvent("download");
-    await pdfLink.click();
-    assert.equal((await downloadPromise).suggestedFilename(), "Gokay-Biz-CV.pdf");
+    assert.equal(await desktop.locator('a[download], a[href$=".pdf"]').count(), 0);
+    const removed = await desktop.request.get(`${baseUrl}/Gokay-Biz-CV.pdf`);
+    assert.doesNotMatch(removed.headers()["content-type"] ?? "", /application\/pdf/i);
+    assert.notEqual((await removed.body()).subarray(0, 5).toString(), "%PDF-");
     assert.equal(await desktop.locator(".cv-links a").evaluateAll((links) => links.some((a) => (a as HTMLAnchorElement).href.includes("127.0.0.1"))), false);
     assert.deepEqual(pageWarnings, [], `unexpected browser warning or error: ${pageWarnings.join(" | ")}`);
     const badge = desktop.getByRole("heading", { name: "Link to me" });

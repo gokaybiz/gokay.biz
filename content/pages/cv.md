@@ -4,10 +4,6 @@ description: Full-stack developer working across web applications, research data
 cv:
   name: Gökay Mehmet Biz
   role: Full-stack developer
-  pdf:
-    label: Download CV (PDF)
-    href: /Gokay-Biz-CV.pdf
-    download: Gokay-Biz-CV.pdf
   links:
     - label: gokay.biz
       url: https://gokay.biz

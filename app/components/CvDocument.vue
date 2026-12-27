@@ -13,11 +13,8 @@ const location = computed(() => String(config.public.location || "Stockholm, Swe
 <template>
   <div class="cv-document">
     <header class="cv-heading">
-      <div>
-        <h1>{{ cv.name }}</h1>
-        <p class="cv-role">{{ cv.role }} <span class="cv-city">· <span>{{ location }}</span></span></p>
-      </div>
-      <a class="cv-pdf" :href="cv.pdf.href" :download="cv.pdf.download">{{ cv.pdf.label }}</a>
+      <h1>{{ cv.name }}</h1>
+      <p class="cv-role">{{ cv.role }} <span class="cv-city">· <span>{{ location }}</span></span></p>
     </header>
     <nav class="cv-links" aria-label="Résumé contact links">
       <a v-for="link in cv.links" :key="link.url" :href="link.url">{{ link.label }}</a>

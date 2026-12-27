@@ -41,7 +41,7 @@ hr{height:8px;background:url("/ink/rule.svg") center/100% 100% no-repeat;border:
 .site{position:relative;margin:0 auto;width:min(100%,1040px);padding:16px 31px 13px;background:var(--paper);min-height:100vh;border-inline:1px solid var(--dash)}
 /* Leave top automatic so the cord starts at the status divider even when the header wraps. */
 .theme-cord-track{position:absolute;z-index:20;right:4px;width:44px;height:180px;pointer-events:none}
-.mast,.ribbon,.ribbon>*,.status,.crumb,.clock,.book,.base,.row-title,.quick,.pdf,.entry{display:flex;align-items:center}
+.mast,.ribbon,.ribbon>*,.status,.crumb,.clock,.book,.base,.row-title,.quick,.entry{display:flex;align-items:center}
 .mast{gap:20px;padding:0 6px 10px 0}
 .brand{display:block;width:247px;line-height:0;transform:rotate(-1deg)}
 .brand img{width:100%;height:auto;filter:var(--draw)}
@@ -550,16 +550,14 @@ html.dark .content-page article.tutorial pre{background:#201f2e!important;color:
 .intro .quick{display:flex;align-items:center;flex-wrap:wrap;gap:4px clamp(4px,1vw,12px);font-size:clamp(12px,3vw,14px);font-weight:bold}
 .intro .quick i{font-weight:normal;color:var(--muted)}
 .intro .quick a{display:inline-flex;align-items:center;gap:4px}
-@media (max-width:360px){.intro .quick{font:700 12px/1.6 Arial,sans-serif;gap:4px}.intro .quick .icon{display:none}}
+@media (max-width:360px){.intro .quick{font:700 12px/1.6 Arial,sans-serif;gap:4px}}
 .cv-document :is(h1,h2,h3) a{color:inherit;text-decoration:none}
 .cv-page .page-body{max-width:none;margin:0;color:var(--ink);font:15px/1.5 Arial,"Segoe UI",sans-serif}
 .cv-document h1,.cv-document h2{font-family:var(--hand);font-weight:400}
-.cv-heading{display:flex;align-items:center;justify-content:space-between;gap:14px}
 .cv-heading h1{font-size:41px;line-height:1.12}
 .cv-role{margin-top:3px;font-weight:bold}
 .cv-city{display:none;color:var(--muted);font-weight:normal}
 @media screen and (max-width:490px){.cv-city{display:inline}}
-.cv-pdf{flex:none;padding:5px 9px;border:1px solid var(--dash);font-weight:bold;text-decoration:none}
 .cv-links{display:flex;flex-wrap:wrap;gap:4px 15px;margin:10px 0 15px;font:12px/1.5 var(--mono)}
 .cv-summary{margin-bottom:10px}
 .cv-section{margin-top:16px}
@@ -567,12 +565,12 @@ html.dark .content-page article.tutorial pre{background:#201f2e!important;color:
 .cv-section h2:after{content:"";height:7px;flex:1;background:url("/ink/rule.svg") center/100% 100% no-repeat;filter:var(--draw)}
 .cv-section h3{margin:9px 0 4px;font:700 15px/1.4 Verdana,Arial,sans-serif;letter-spacing:0}
 .cv-section p+p{margin-top:5px}
-@media (max-width:980px){.lane .badge-widget{display:none}.cv-heading{align-items:flex-start;flex-wrap:wrap}.cv-heading h1{font-size:36px}}
+@media (max-width:980px){.lane .badge-widget{display:none}.cv-heading h1{font-size:36px}}
 @page resume{size:A4;margin:13mm 16mm}
 @media print{
  html:has(.cv-page),body:has(.cv-page){page:resume;color-scheme:light;background:#fff!important;color:#111!important}
  .site:has(.cv-page){width:100%;min-height:0;margin:0;padding:0;border:0;background:#fff!important}
- body:has(.cv-page) :is(.mast,.status,.lane,footer,.skip,.theme-cord-track,.cv-pdf){display:none!important}
+ body:has(.cv-page) :is(.mast,.status,.lane,footer,.skip,.theme-cord-track){display:none!important}
  .book:has(.cv-page),main:has(.cv-page){display:block;width:100%;margin:0;padding:0}
  .cv-page{--ink:#111;--draw:none;color:#111}
  .cv-page .cv-document,.cv-page .cv-document p{font:10.4pt/1.38 Arial,sans-serif}
