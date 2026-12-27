@@ -18,6 +18,10 @@ export const appConfig: AppConfig = {
         },
       ],
       link: [
+        { rel: "preload", href: "/ink/biz-fineliner.woff", as: "font", type: "font/woff", crossorigin: "anonymous" },
+        { rel: "preload", href: "/ink/Caveat_400Regular.woff", as: "font", type: "font/woff", crossorigin: "anonymous" },
+        { rel: "preload", href: "/ink/DMMono_400Regular.woff", as: "font", type: "font/woff", crossorigin: "anonymous" },
+        { rel: "icon", type: "image/svg+xml", href: "/favicon.svg" },
         { rel: "icon", type: "image/x-icon", href: "/favicon.ico" },
         {
           rel: "apple-touch-icon",

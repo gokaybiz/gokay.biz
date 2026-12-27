@@ -56,6 +56,10 @@ export const PageSchema = z.object({
   description: z.string().min(1, "Description must not be empty"),
   createdAt: isoDateTimeSchema.default(defaultValues.createdAt),
   updatedAt: isoDateTimeSchema.optional(),
+  desk: z.array(z.object({
+    label: z.string().min(1),
+    value: z.string().min(1),
+  })).optional(),
 });
 
 // Schema definitions with enums

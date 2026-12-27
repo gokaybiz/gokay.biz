@@ -54,7 +54,7 @@ test("profile avatar starts in SSR and reveals through two curtains", { skip: !b
       const style = getComputedStyle(img);
       return { borderWidth: style.borderWidth, borderImage: style.borderImageSource, padding: style.padding, width: img.getBoundingClientRect().width, height: img.getBoundingClientRect().height };
     });
-    assert.deepEqual(imageStyle, { borderWidth: "0px", borderImage: "none", padding: "0px", width: 120, height: 120 });
+    assert.deepEqual(imageStyle, { borderWidth: "0px", borderImage: "none", padding: "0px", width: 110, height: 110 });
     releaseScripts = true;
     for (const release of scripts.splice(0)) release();
     await avatar.waitFor({ state: "visible" });
@@ -141,6 +141,46 @@ test("profile avatar starts in SSR and reveals through two curtains", { skip: !b
   }
 });
 
+test("home avatar fits its frame without overlapping profile details on desktop and mobile", { skip: !baseUrl, timeout: 60_000 }, async () => {
+  const browser = await chromium.launch({ headless: true });
+  try {
+    for (const viewport of [{ width: 1240, height: 900 }, { width: 390, height: 844 }]) {
+      const page = await browser.newPage({ viewport });
+      await page.route("**/*", async (route) => {
+        if (new URL(route.request().url()).hostname === "external-content.duckduckgo.com") {
+          await route.fulfill({ contentType: "image/svg+xml", body: svg });
+        } else {
+          await route.continue();
+        }
+      });
+      await page.goto(baseUrl!, { waitUntil: "networkidle" });
+      await page.waitForFunction(() => document.querySelector("[data-profile-avatar]")?.getAttribute("data-state") === "ready");
+      const bounds = await page.evaluate(() => {
+        const frame = document.querySelector(".face")!;
+        const avatar = document.querySelector(".profile-avatar")!;
+        const details = document.querySelector(".who")!;
+        const f = frame.getBoundingClientRect();
+        const a = avatar.getBoundingClientRect();
+        const d = details.getBoundingClientRect();
+        return {
+          frame: { x: f.x, y: f.y, right: f.right, bottom: f.bottom, clientWidth: frame.clientWidth, clientHeight: frame.clientHeight },
+          avatar: { x: a.x, y: a.y, right: a.right, bottom: a.bottom, width: a.width, height: a.height },
+          details: { x: d.x, y: d.y, right: d.right, bottom: d.bottom },
+        };
+      });
+      assert.ok(bounds.avatar.x >= bounds.frame.x && bounds.avatar.y >= bounds.frame.y, `${viewport.width}px avatar starts inside its frame`);
+      assert.ok(bounds.avatar.right <= bounds.frame.right && bounds.avatar.bottom <= bounds.frame.bottom, `${viewport.width}px avatar ends inside its frame`);
+      assert.ok(Math.abs(bounds.avatar.width - bounds.frame.clientWidth) <= 1, `${viewport.width}px avatar fills frame width`);
+      assert.ok(Math.abs(bounds.avatar.height - bounds.frame.clientHeight) <= 1, `${viewport.width}px avatar fills frame height`);
+      const overlapsDetails = bounds.avatar.x < bounds.details.right && bounds.avatar.right > bounds.details.x && bounds.avatar.y < bounds.details.bottom && bounds.avatar.bottom > bounds.details.y;
+      assert.equal(overlapsDetails, false, `${viewport.width}px avatar does not overlap profile details`);
+      await page.close();
+    }
+  } finally {
+    await browser.close();
+  }
+});
+
 test("native avatar remains uncovered without JavaScript", { skip: !baseUrl, timeout: 60_000 }, async () => {
   const browser = await chromium.launch({ headless: true });
   const context = await browser.newContext({ javaScriptEnabled: false });
@@ -214,15 +254,21 @@ test("an image completed before hydration remains behind curtains and reveals th
     const imageZ = await photo.evaluate((img) => Number(getComputedStyle(img).zIndex));
     const curtainsZ = await avatar.locator(".curtains").evaluate((panels) => Number(getComputedStyle(panels).zIndex));
     assert.ok(imageZ < curtainsZ, "completed photo remains occluded by curtains before hydration");
-    assert.deepEqual(await avatar.locator(".curtain-backing").evaluateAll((rects) => rects.map((rect) => {
+    const curtainBackings = await avatar.locator(".curtain-backing").evaluateAll((rects) => rects.map((rect) => {
       const bounds = rect.getBoundingClientRect();
       return { fill: getComputedStyle(rect).fill, width: bounds.width, height: bounds.height };
-    })), [{ fill: "rgb(184, 91, 86)", width: 63, height: 124 }, { fill: "rgb(181, 102, 96)", width: 63, height: 124 }]);
+    }));
+    assert.deepEqual(curtainBackings.map(({ fill }) => fill), ["rgb(184, 91, 86)", "rgb(181, 102, 96)"]);
+    const avatarWidth = await avatar.evaluate((root) => root.getBoundingClientRect().width);
+    for (const backing of curtainBackings) {
+      assert.ok(Math.abs(backing.width - avatarWidth * 63 / 120) < 0.1, "curtain width scales with its responsive avatar frame");
+      assert.ok(Math.abs(backing.height - avatarWidth * 124 / 120) < 0.1, "curtain height scales with its responsive avatar frame");
+    }
     const imageStyle = await photo.evaluate((img) => {
       const style = getComputedStyle(img);
       return { borderWidth: style.borderWidth, borderImage: style.borderImageSource, padding: style.padding, width: img.getBoundingClientRect().width, height: img.getBoundingClientRect().height };
     });
-    assert.deepEqual(imageStyle, { borderWidth: "0px", borderImage: "none", padding: "0px", width: 120, height: 120 });
+    assert.deepEqual(imageStyle, { borderWidth: "0px", borderImage: "none", padding: "0px", width: 110, height: 110 });
     const originalImage = await photo.elementHandle();
     releaseScripts = true;
     for (const release of scripts.splice(0)) release();

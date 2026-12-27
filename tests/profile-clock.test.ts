@@ -2,6 +2,39 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { formatProfileTime, startProfileClock } from "../app/lib/profile/clock";
 
+const makeClockFixture = () => {
+  const zone = {
+    textContent: "",
+    classList: { contains: (name: string) => name === "clock-zone" },
+  };
+  const children: Array<{ textContent?: string } | string> = [];
+  const attributes: Record<string, string> = {};
+  const element = {
+    dataset: { profileClock: "UTC", profileLocation: "Test" },
+    isConnected: true,
+    dateTime: "",
+    nextElementSibling: zone,
+    replaceChildren: (...nodes: Array<{ textContent?: string } | string>) => { children.splice(0, children.length, ...nodes); },
+    setAttribute: (name: string, value: string) => { attributes[name] = value; },
+    get textContent() { return children.map((node) => typeof node === "string" ? node : node.textContent ?? "").join(""); },
+    getAttribute: (name: string) => attributes[name] ?? null,
+  };
+  const document = {
+    createElement: (tag: string) => ({ tagName: tag.toUpperCase(), textContent: "", setAttribute: () => undefined }),
+    createTextNode: (text: string) => text,
+  };
+  return { element, zone, document };
+};
+
+const installDocument = (value: object) => {
+  const previous = Object.getOwnPropertyDescriptor(globalThis, "document");
+  Object.defineProperty(globalThis, "document", { configurable: true, value });
+  return () => {
+    if (previous) Object.defineProperty(globalThis, "document", previous);
+    else Reflect.deleteProperty(globalThis, "document");
+  };
+};
+
 test("formats wall time with hour 00 and correct fractional/DST offset", () => {
   const midnight = formatProfileTime(new Date("2024-01-01T23:00:00.000Z"), "Europe/Stockholm");
   assert.equal(midnight.localTime, "00:00:00");
@@ -34,16 +67,15 @@ test("one element adopts the same controller and cancellation is idempotent", ()
     return id as unknown as ReturnType<typeof setTimeout>;
   }) as typeof setTimeout;
   globalThis.clearTimeout = ((id: number) => timers.delete(id)) as typeof clearTimeout;
-  const element = {
-    dataset: { profileClock: "UTC" },
-    isConnected: true,
-    textContent: "old server time",
-    dateTime: "old",
-  } as unknown as HTMLTimeElement;
+  const fixture = makeClockFixture();
+  const restoreDocument = installDocument(fixture.document);
+  const element = fixture.element as unknown as HTMLTimeElement;
   try {
     const stop = startProfileClock(element);
-    assert.equal(element.textContent, "22:13:20 (GMT+0)");
+    assert.equal(element.textContent, "22:13:20");
     assert.equal(element.dateTime, new Date(now).toISOString());
+    assert.equal(fixture.zone.textContent, "GMT+0");
+    assert.match(element.getAttribute("aria-label") ?? "", /Test time, .* GMT\+0/);
     const adopted = startProfileClock(element);
     assert.equal(adopted, stop);
     assert.equal(timers.size, 1);
@@ -51,7 +83,7 @@ test("one element adopts the same controller and cancellation is idempotent", ()
     timers.clear();
     now += 1_000;
     tick();
-    assert.equal(element.textContent, "22:13:21 (GMT+0)");
+    assert.equal(element.textContent, "22:13:21");
     assert.equal(timers.size, 1);
     stop();
     stop();
@@ -61,6 +93,7 @@ test("one element adopts the same controller and cancellation is idempotent", ()
     Date.now = originalNow;
     globalThis.setTimeout = originalSetTimeout;
     globalThis.clearTimeout = originalClearTimeout;
+    restoreDocument();
   }
 });
 
@@ -74,7 +107,9 @@ test("detached elements stop on their next scheduled tick", () => {
     return 7 as unknown as ReturnType<typeof setTimeout>;
   }) as typeof setTimeout;
   globalThis.clearTimeout = ((id: number) => { if (id === 7) cleared = true; }) as typeof clearTimeout;
-  const element = { dataset: { profileClock: "UTC" }, isConnected: true } as unknown as HTMLTimeElement;
+  const fixture = makeClockFixture();
+  const restoreDocument = installDocument(fixture.document);
+  const element = fixture.element as unknown as HTMLTimeElement;
   try {
     startProfileClock(element);
     element.isConnected = false;
@@ -83,5 +118,6 @@ test("detached elements stop on their next scheduled tick", () => {
   } finally {
     globalThis.setTimeout = originalSetTimeout;
     globalThis.clearTimeout = originalClearTimeout;
+    restoreDocument();
   }
 });
