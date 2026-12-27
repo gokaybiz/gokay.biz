@@ -5,7 +5,6 @@ import {
     initialGalleryState,
     initialImageState,
     retainCurrentImageStates,
-    resolveGalleryPhotos,
     transitionGallery,
     transitionImage,
     type GalleryResourceTarget,
@@ -18,19 +17,6 @@ class FakeTarget implements GalleryResourceTarget {
     removeEventListener(_type: "keydown", listener: (event: { key: string }) => void): void { this.listeners.delete(listener); }
     press(key: string): void { for (const listener of this.listeners) listener({ key }); }
 }
-
-test("local gallery originals replace matching dates without changing the feed", () => {
-    const feed = [
-        { photo_url: "https://img.vsco.co/original.jpg", date: 1700000000000 },
-        { photo_url: "https://img.vsco.co/unmatched.jpg", date: 1700000000001 },
-    ];
-    const resolved = resolveGalleryPhotos(feed, { "1700000000000": "/_nuxt/photo-hash.jpg" });
-    assert.deepEqual(resolved, [
-        { photo_url: "/_nuxt/photo-hash.jpg", date: 1700000000000 },
-        { photo_url: "https://img.vsco.co/unmatched.jpg", date: 1700000000001 },
-    ]);
-    assert.equal(feed[0].photo_url, "https://img.vsco.co/original.jpg");
-});
 
 test("gallery and image messages produce tagged state transitions", () => {
     const opened = transitionGallery(initialGalleryState, { type: "open", photoUrl: "/photo.jpg" });

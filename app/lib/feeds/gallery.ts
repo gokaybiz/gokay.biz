@@ -1,13 +1,3 @@
-import type { VscoImage } from "~/types/vsco";
-
-export const resolveGalleryPhotos = (
-    photos: readonly VscoImage[],
-    localByDate: Readonly<Record<string, string>>,
-): VscoImage[] => photos.map((photo) => ({
-    ...photo,
-    photo_url: localByDate[String(photo.date)] ?? photo.photo_url,
-}));
-
 export type GalleryState =
     | { readonly tag: "closed" }
     | { readonly tag: "open"; readonly photoUrl: string };

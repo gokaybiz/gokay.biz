@@ -1,30 +1,18 @@
 <script setup lang="ts">
 import type { VscoImage } from "~/types/vsco";
-import { useDayjs, useRuntimeConfig, useSeo } from "#imports";
+import { useDayjs, useSeo } from "#imports";
 import { computed, onScopeDispose, ref, watch } from "vue";
 import {
     acquireGalleryResources,
     initialGalleryState,
     initialImageState,
     retainCurrentImageStates,
-    resolveGalleryPhotos,
     transitionGallery,
     transitionImage,
     type GalleryState,
     type ImageState,
 } from "~/lib/feeds/gallery";
 import { useLiveFeed } from "~/composables/useLiveFeed";
-import { resolveVscoUsername } from "~/lib/feeds/vsco-username";
-
-const photoAssets = import.meta.glob<string>("../../assets/photos/*.{jpg,jpeg,png,webp,avif}", {
-    eager: true,
-    query: "?url",
-    import: "default",
-});
-const localPhotosByDate = Object.fromEntries(Object.entries(photoAssets).flatMap(([path, url]) => {
-    const basename = path.split("/").at(-1)?.replace(/\.(?:jpg|jpeg|png|webp|avif)$/i, "");
-    return basename && /^\d+$/.test(basename) ? [[basename, url]] : [];
-}));
 
 const SKELETON_COUNT = 6;
 const dayjs = useDayjs();
@@ -32,10 +20,7 @@ const { setPageSeo } = useSeo();
 const galleryState = ref<GalleryState>(initialGalleryState);
 const imageStates = ref<Record<string, ImageState>>({});
 const feed = useLiveFeed("/api/photos");
-const feedPhotos = computed(() => feed.state.value.tag === "success" ? feed.state.value.data : []);
-const photos = computed(() => resolveGalleryPhotos(feedPhotos.value, localPhotosByDate));
-const vscoUsername = resolveVscoUsername(useRuntimeConfig().public.vscoUser);
-const vscoGalleryUrl = `https://vsco.co/${encodeURIComponent(vscoUsername)}/gallery`;
+const photos = computed(() => feed.state.value.tag === "success" ? feed.state.value.data : []);
 const shouldShowSkeleton = computed(() => feed.state.value.tag === "idle" || feed.state.value.tag === "pending");
 const showGallery = computed(() => feed.state.value.tag === "success" && photos.value.length > 0);
 const imageState = (url: string): ImageState => imageStates.value[url] ?? initialImageState;
@@ -52,7 +37,6 @@ const closeModalHandler = (): void => {
 };
 const isModalOpen = computed(() => galleryState.value.tag === "open");
 const modalImageSrc = computed(() => galleryState.value.tag === "open" ? galleryState.value.photoUrl : "");
-const hasFailedPhotos = computed(() => photos.value.some((photo) => imageState(photo.photo_url).tag === "failed"));
 
 watch(photos, (currentPhotos) => {
     imageStates.value = retainCurrentImageStates(
@@ -142,9 +126,8 @@ setPageSeo({
                     </span>
                 </button>
             </div>
-            <p v-else-if="feed.state.value.tag === 'success' && photos.length === 0" class="empty-state">No photos found.</p>
+            <p v-else-if="feed.state.value.tag === 'success'" class="empty-state">No photos found.</p>
             <p v-else-if="feed.state.value.tag === 'failure'" class="feed-error">Failed to load photos.</p>
-            <a v-if="hasFailedPhotos" class="vsco-gallery-link" :href="vscoGalleryUrl" target="_blank" rel="noopener noreferrer">View gallery on VSCO</a>
         </section>
 
         <div
