@@ -1,7 +1,9 @@
-title: Cloudflare Analytics Proxy Worker
-description: A Cloudflare Worker that proxies Cloudflare Web Analytics requests to bypass ad blockers.
+title: 'Cloudflare Analytics Proxy Worker'
+description: 'A Cloudflare Worker that forwards requests to Cloudflare Web Analytics.'
+order: 12
+category: Web
 techs:
-  - Typescript
+  - TypeScript
   - Cloudflare Workers
 links:
   - type: github

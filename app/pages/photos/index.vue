@@ -29,6 +29,7 @@ const sendImageMessage = (url: string, type: "load" | "error"): void => {
     imageStates.value[url] = transitionImage(imageState(url), { type });
 };
 const openModal = (photoUrl: string): void => {
+    if (!photos.value.some((photo) => photo.photo_url === photoUrl) || imageState(photoUrl).tag !== "loaded") return;
     galleryState.value = transitionGallery(galleryState.value, { type: "open", photoUrl });
 };
 const closeModalHandler = (): void => {
@@ -100,7 +101,8 @@ setPageSeo({
                     :key="img.photo_url"
                     type="button"
                     class="frame"
-                    :aria-label="`Open photo ${index + 1} from ${formatImageDate(img.date)}`"
+                    :disabled="imageState(img.photo_url).tag !== 'loaded'"
+                    :aria-label="imageState(img.photo_url).tag === 'failed' ? `Photo ${index + 1} unavailable` : imageState(img.photo_url).tag === 'pending' ? `Photo ${index + 1} loading` : `Open photo ${index + 1} from ${formatImageDate(img.date)}`"
                     @click="openModal(img.photo_url)"
                 >
                     <span class="frame-image image-container">

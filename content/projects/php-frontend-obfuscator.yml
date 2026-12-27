@@ -1,5 +1,7 @@
-title: PHP Obfuscator
-description: A PHP obfuscator intended for front‑end code scrambling.
+title: 'PHP Obfuscator'
+description: 'A PHP tool that scrambles front-end code to make the source harder to read.'
+order: 11
+category: Web
 techs:
   - PHP
 links:

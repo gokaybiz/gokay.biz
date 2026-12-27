@@ -1,5 +1,7 @@
 <script lang="ts" setup>
 import { useRoute } from "#imports";
+import { ref } from "vue";
+import badgeSvg from "~/assets/ink/button-88.svg?raw";
 
 interface NavigationLink {
     readonly title: string;
@@ -9,6 +11,22 @@ interface NavigationLink {
 
 defineProps<{ links: readonly NavigationLink[] }>();
 const route = useRoute();
+const copied = ref(false);
+const fallback = ref(false);
+const textarea = ref<HTMLTextAreaElement | null>(null);
+const badgeUrl = `data:image/svg+xml;base64,${btoa(String.fromCharCode(...new TextEncoder().encode(badgeSvg)))}`;
+const html = `<a href="https://gokay.biz" aria-label="Gökay.biz site button"><img src="${badgeUrl}" width="88" height="31" alt="Gökay.biz"></a>`;
+async function copyBadge() {
+    copied.value = false;
+    try {
+        await navigator.clipboard.writeText(html);
+        fallback.value = false;
+        copied.value = true;
+    } catch {
+        fallback.value = true;
+        requestAnimationFrame(() => { textarea.value?.focus(); textarea.value?.select(); });
+    }
+}
 </script>
 
 <template>
@@ -26,5 +44,15 @@ const route = useRoute();
                 <span>{{ link.title }}</span>
             </NuxtLink>
         </nav>
+        <section class="badge-widget" aria-labelledby="badge-title">
+            <h2 id="badge-title">Link to me</h2>
+            <a class="badge-preview" href="https://gokay.biz" aria-label="Gökay.biz site button">
+                <img :src="badgeUrl" width="88" height="31" alt="Gökay.biz" />
+            </a>
+            <button type="button" class="badge-copy" aria-live="polite" @click="copyBadge">
+                {{ copied ? 'Copied!' : fallback ? 'Copy the selected HTML' : 'Copy HTML' }}
+            </button>
+            <label v-if="fallback" class="badge-fallback">Clipboard unavailable — copy this HTML<textarea ref="textarea" readonly :value="html" aria-label="HTML for Gökay.biz site button" /></label>
+        </section>
     </aside>
 </template>

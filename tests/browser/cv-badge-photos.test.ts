@@ -1,0 +1,88 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { chromium } from "playwright";
+
+const baseUrl = process.env.BASE_URL;
+const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/rZsAAAAASUVORK5CYII=", "base64");
+
+test("résumé, sidebar badge fallback, and unavailable photo frames", { skip: !baseUrl, timeout: 60_000 }, async () => {
+  const browser = await chromium.launch({ headless: true });
+  try {
+    const desktop = await browser.newPage({ viewport: { width: 1200, height: 900 }, acceptDownloads: true });
+    await desktop.addInitScript(() => {
+      Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText: async () => { throw new Error("clipboard denied"); } } });
+    });
+    await desktop.goto(`${baseUrl}/cv`, { waitUntil: "domcontentloaded" });
+    await desktop.waitForFunction(() => (document.querySelector("#__nuxt") as HTMLElement & { __vue_app__?: { $nuxt?: { isHydrating: boolean } } } | null)?.__vue_app__?.$nuxt?.isHydrating === false, undefined, { timeout: 15_000 });
+    await desktop.getByRole("heading", { name: "Gökay Mehmet Biz" }).waitFor();
+    assert.deepEqual(await desktop.locator('nav[aria-label="Main"] a').allTextContents(), ["Home", "Projects", "Blog", "About", "Photos", "Songs", "Contact"]);
+    const pdfLink = desktop.locator('a[href="/Gokay-Biz-CV.pdf"]');
+    assert.equal(await pdfLink.count(), 1);
+    const downloadPromise = desktop.waitForEvent("download");
+    await pdfLink.click();
+    assert.equal((await downloadPromise).suggestedFilename(), "Gokay-Biz-CV.pdf");
+    assert.equal(await desktop.locator(".cv-links a").evaluateAll((links) => links.some((a) => (a as HTMLAnchorElement).href.includes("127.0.0.1"))), false);
+    const badge = desktop.getByRole("heading", { name: "Link to me" });
+    await badge.waitFor();
+    await desktop.getByRole("button", { name: "Copy HTML" }).click();
+    const fallback = desktop.getByRole("textbox", { name: "HTML for Gökay.biz site button" });
+    await fallback.waitFor();
+    const html = await fallback.inputValue();
+    assert.match(html, /data:image\/svg\+xml;base64,/);
+    assert.match(html, /width="88" height="31"/);
+    assert.match(html, /href="https:\/\/gokay\.biz"/);
+    const decodedBadge = await fallback.evaluate((textarea) => {
+      const imageTag = (textarea as HTMLTextAreaElement).value.match(/<img[^>]+>/)?.[0] ?? "";
+      const source = imageTag.match(/src="data:image\/svg\+xml;base64,([^"]+)"/)?.[1] ?? "";
+      const svg = atob(source);
+      const parsed = new DOMParser().parseFromString(svg, "image/svg+xml").documentElement;
+      return { width: parsed.getAttribute("width"), height: parsed.getAttribute("height"), tag: parsed.tagName };
+    });
+    assert.deepEqual(decodedBadge, { width: "88", height: "31", tag: "svg" });
+    await desktop.evaluate("Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async function(value) { window.copiedBadge = value; } } })");
+    await desktop.locator(".badge-copy").click();
+    await desktop.waitForFunction(() => document.querySelector(".badge-copy")?.textContent?.trim() === "Copied!", undefined, { timeout: 5_000 });
+    assert.equal(await desktop.evaluate(() => (window as Window & { copiedBadge?: string }).copiedBadge), html);
+    await desktop.evaluate(() => document.documentElement.classList.add("dark"));
+    const colors = await desktop.locator(".cv-document :is(h1, h2, h3, strong)").evaluateAll((nodes) =>
+      nodes.map((node) => getComputedStyle(node).color));
+    assert.ok(colors.length > 4 && colors.every((color) => color === "rgb(244, 239, 249)"), "dark headings and bold text use the ink color");
+
+    const mobile = await browser.newPage({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+    await mobile.goto(`${baseUrl}/cv`, { waitUntil: "domcontentloaded" });
+    await mobile.waitForFunction(() => (document.querySelector("#__nuxt") as HTMLElement & { __vue_app__?: { $nuxt?: { isHydrating: boolean } } } | null)?.__vue_app__?.$nuxt?.isHydrating === false, undefined, { timeout: 15_000 });
+    await mobile.getByRole("heading", { name: "Gökay Mehmet Biz" }).waitFor();
+    assert.equal(await mobile.locator(".badge-widget").isVisible(), false);
+    assert.ok(await mobile.locator("html").evaluate((root) => root.scrollWidth <= root.clientWidth));
+
+    const photos = await browser.newPage({ viewport: { width: 1100, height: 900 } });
+    // Enter through client navigation so Playwright intercepts the feed as well as the media.
+    await photos.route("**/api/photos*", (route) => route.fulfill({ json: [
+      { photo_url: "https://img.vsco.co/unavailable.jpg", date: 1700000000000 },
+      { photo_url: "https://img.vsco.co/loaded.jpg", date: 1700000001000 },
+    ] }));
+    await photos.route("https://img.vsco.co/unavailable.jpg", (route) =>
+      route.fulfill({ status: 403, contentType: "text/html", body: "challenge" }));
+    await photos.route("https://img.vsco.co/loaded.jpg", (route) =>
+      route.fulfill({ contentType: "image/png", body: png }));
+    await photos.goto(`${baseUrl}/about`, { waitUntil: "domcontentloaded" });
+    await photos.waitForFunction(() => (document.querySelector("#__nuxt") as HTMLElement & { __vue_app__?: { $nuxt?: { isHydrating: boolean } } } | null)?.__vue_app__?.$nuxt?.isHydrating === false, undefined, { timeout: 15_000 });
+    await photos.locator('.menu a[href="/photos"]').click();
+    await photos.locator('.frame img[src="https://img.vsco.co/loaded.jpg"]').waitFor({ state: "attached" });
+    await photos.locator(".photo-unavailable").waitFor();
+    assert.equal(await photos.locator(".photo-unavailable").innerText(), "Image unavailable");
+    const failed = photos.getByRole("button", { name: /Photo \d+ unavailable/ }).first();
+    const loaded = photos.getByRole("button", { name: /Open photo/ }).first();
+    await failed.waitFor({ state: "visible" });
+    await loaded.waitFor({ state: "visible" });
+    assert.equal(await failed.isDisabled(), true);
+    assert.equal(await loaded.isDisabled(), false);
+    await failed.click({ force: true });
+    assert.equal(await photos.getByRole("dialog", { name: "Photo preview" }).count(), 0);
+    await loaded.click();
+    await photos.getByRole("dialog", { name: "Photo preview" }).waitFor();
+    assert.equal(await photos.getByRole("dialog").locator("img").getAttribute("src"), "https://img.vsco.co/loaded.jpg");
+  } finally {
+    await browser.close();
+  }
+});

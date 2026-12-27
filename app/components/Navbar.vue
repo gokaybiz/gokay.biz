@@ -10,7 +10,7 @@ const currentSection = computed(() =>
 );
 const sectionLabel = computed(() => {
   const section = route.path.split("/").filter(Boolean)[0] || "home";
-  return ["projects", "blog", "about", "photos", "songs", "contact"].includes(section)
+  return ["projects", "blog", "about", "photos", "songs", "contact", "cv"].includes(section)
     ? `/ink/labels/${section}.svg`
     : undefined;
 });

@@ -111,7 +111,9 @@ const route = useRoute();
 const isArticlePage = computed(() => "tags" in props.page);
 const isAboutPage = computed(() => route.path === "/about");
 const isContactPage = computed(() => route.path === "/contact");
+const isCvPage = computed(() => route.path === "/cv");
 const deskItems = computed(() => ("desk" in props.page ? props.page.desk ?? [] : []));
+const reuse = computed(() => "reuse" in props.page ? props.page.reuse : undefined);
 const estimatedReadingTime = computed(() => {
     if (!props.page) return null;
 
@@ -181,17 +183,18 @@ watchEffect(() => {
     }
 });
 
+
 </script>
 
 <template>
     <div
         class="content-page"
-        :class="{ 'article-shell': isArticlePage, 'about-page': isAboutPage, 'contact-page': isContactPage }"
+        :class="{ 'article-shell': isArticlePage, 'about-page': isAboutPage, 'contact-page': isContactPage, 'cv-page': isCvPage }"
     >
-        <header class="content-header" :class="{ posthead: isArticlePage }">
+        <header v-if="!isCvPage" class="content-header" :class="{ posthead: isArticlePage }">
             <NuxtLink v-if="isArticlePage" to="/blog" class="back">← Blog archive</NuxtLink>
             <div class="content-heading">
-                <h1 class="article-title"><span v-if="titleLead">{{ titleLead }}</span>{{ titleLead ? ' ' : '' }}<em>{{ titleLast }}</em></h1>
+                <h1 :id="isContactPage ? 'get-in-touch' : undefined" class="article-title"><span v-if="titleLead">{{ titleLead }}</span>{{ titleLead ? ' ' : '' }}<em>{{ titleLast }}</em></h1>
                 <p v-if="processedPageData.description" class="article-description">
                     {{ processedPageData.description }}
                 </p>
@@ -214,7 +217,7 @@ watchEffect(() => {
         <div v-if="isAboutPage" class="about-layout about">
             <article class="story prose break-words"><slot /></article>
             <aside class="rail about-rail">
-                <HomeProfileCard />
+                <HomeProfileCard :show-languages="false" />
                 <section v-if="deskItems.length" class="about-facts">
                     <h2>At my desk</h2>
                     <dl>
@@ -235,12 +238,11 @@ watchEffect(() => {
                 </section>
             </aside>
         </div>
-        <article v-else class="page-body prose break-words" :class="{ tutorial: isArticlePage }">
+        <article v-else class="page-body break-words" :class="{ prose: !isCvPage, tutorial: isArticlePage }">
             <slot />
         </article>
-        <p v-if="isAboutPage" class="reuse" id="reuse">
-            Feel free to learn from and remix my posts. Please credit Gökay Mehmet Biz and link back to
-            <NuxtLink to="https://gokay.biz">gokay.biz</NuxtLink>.
+        <p v-if="isAboutPage && reuse" class="reuse" id="reuse">
+            {{ reuse.message }} <NuxtLink :to="reuse.url">gokay.biz</NuxtLink>.
         </p>
     </div>
 </template>

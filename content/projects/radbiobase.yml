@@ -1,0 +1,10 @@
+title: 'RadBioBase'
+description: 'I built the search interface with Directus and PostgreSQL. I indexed queries and cut down the amount of data sent with each response.'
+order: 4
+category: Research
+techs:
+  - Directus
+  - PostgreSQL
+links:
+  - type: paper
+    url: https://doi.org/10.3390/antiox11112286

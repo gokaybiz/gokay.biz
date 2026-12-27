@@ -38,7 +38,8 @@ test("SPA index/content navigation preserves history and honors hash destination
     await waitForHydration(desktop);
     await assertStatusAt(desktop, 16, 2);
     await desktop.waitForFunction(() => document.documentElement.scrollHeight > 1_800);
-    await desktop.evaluate(() => scrollTo(0, 400));
+    // Set a fixed history checkpoint, independent of the site's smooth-scroll duration.
+    await desktop.evaluate(() => scrollTo({ top: 400, behavior: "instant" }));
     const savedY = await desktop.evaluate(() => scrollY);
     assert.ok(savedY > 100, "history check must start from a genuinely scrolled page");
     await desktop.evaluate(() => (document.querySelector('nav[aria-label="Main"] a[href="/about"]') as HTMLAnchorElement).click());
@@ -46,9 +47,11 @@ test("SPA index/content navigation preserves history and honors hash destination
     await assertStatusAt(desktop, 16, 2);
     const aboutSavedY = await desktop.evaluate(() => scrollY);
     await desktop.goBack();
-    await desktop.waitForFunction((y) => location.pathname === "/blog/netlify-functions" && Math.abs(scrollY - y) <= 60, savedY);
+    await desktop.waitForFunction((y) => location.pathname === "/blog/netlify-functions"
+      && document.querySelector("main .tutorial") && Math.abs(scrollY - y) <= 2, savedY);
     await desktop.goForward();
-    await desktop.waitForFunction((y) => location.pathname === "/about" && Math.abs(scrollY - y) <= 60, aboutSavedY);
+    await desktop.waitForFunction((y) => location.pathname === "/about"
+      && document.querySelector("main .story") && Math.abs(scrollY - y) <= 2, aboutSavedY);
     const anchor = desktop.locator('main a[href="#what-do-i-do"]').first();
     await anchor.click();
     await desktop.waitForFunction(() => {

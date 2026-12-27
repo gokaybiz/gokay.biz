@@ -1,0 +1,13 @@
+title: 'JobHunt'
+description: 'I built a job search service that keeps the original ads and their links, combines duplicate listings and ranks the results with a local model. I can query it through an MCP server.'
+summary: 'JobHunt groups duplicate ads, ranks them locally and keeps each original listing a click away.'
+order: 2
+category: Tools
+featured: 4
+techs:
+  - Python
+  - PostgreSQL
+  - MCP
+links:
+  - type: contact
+    url: /contact

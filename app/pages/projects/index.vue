@@ -1,10 +1,10 @@
 <script setup lang="ts">
 import type { ProjectsCollectionItem } from "@nuxt/content";
 
-import type { ProjectLink, ProjectStatus } from "@/../content.config.ts";
+import type { ProjectCategory, ProjectLink, ProjectStatus } from "@/../content.config.ts";
 import { useSeo, useAsyncData } from "#imports";
 import { useContentData } from "~/composables/useContentData";
-import { computed, ref } from "vue";
+import { computed, ref, watch } from "vue";
 interface ProjectWithComputedData
   extends Omit<ProjectsCollectionItem, "description"> {
   readonly description: readonly string[];
@@ -23,16 +23,18 @@ const getLinkIcon = (linkType: ProjectLink["type"]): string => {
     github: "ph:github-logo",
     live: "ph:globe",
     demo: "ph:presentation-chart",
+    paper: "ph:article",
+    contact: "ph:envelope-simple",
     "case-study": "ph:file-text",
     docs: "ph:file-text",
   };
   return iconMap[linkType];
 };
 
-const formatLinkText = (linkType: string): string => linkType.replace("-", " ");
+const formatLinkText = (linkType: string): string => ({ github: "Source code", live: "Live site", demo: "Demo", paper: "Paper", contact: "Ask me about JobHunt" }[linkType] || linkType.replace("-", " "));
 const formatDescription = (description: string): string[] =>
   description
-    .split("\\n")
+    .split(/\n{2,}/)
     .map((line) => line.trim())
     .filter((line) => line.length > 0);
 
@@ -43,7 +45,7 @@ const transformProject = (
   description: formatDescription(project.description || ""),
   formattedLinks: (project.links || []).map((link) => ({
     ...link,
-    icon: getLinkIcon(link.type as ProjectLink["type"]),
+    icon: getLinkIcon(link.type),
     displayText: formatLinkText(link.type),
   })),
 });
@@ -92,27 +94,43 @@ setPageSeo({
 });
 
 const projectsWithFormattedData = computed(() =>
-  (projects.value || []).map(transformProject),
+  (projects.value ?? []).map(transformProject),
 );
+const selectedCategory = ref<ProjectCategory | "all">("all");
 const selectedStatus = ref<ProjectStatus | "all">("all");
+const route = useRoute();
+watch(() => route.hash, (hash) => {
+  if (!hash) return;
+  selectedCategory.value = "all";
+  selectedStatus.value = "all";
+});
+const categories: readonly ProjectCategory[] = ["Tools", "Research", "Web"];
+const categoryFilters = computed(() => [
+  { category: "all" as const, count: projectsWithFormattedData.value.length },
+  ...categories.map((category) => ({
+    category,
+    count: projectsWithFormattedData.value.filter((project) => project.category === category).length,
+  })),
+]);
 const statusFilters = computed(() => {
   const allProjects = projectsWithFormattedData.value;
   const statuses: readonly ProjectStatus[] = ["active", "maintained", "completed"];
-  return [
-    { status: "all" as const, count: allProjects.length },
-    ...statuses
-      .filter((status) => allProjects.some((project) => project.status === status))
-      .map((status) => ({
-        status,
-        count: allProjects.filter((project) => project.status === status).length,
-      })),
-  ];
+  return statuses
+    .map((status) => ({ status, count: allProjects.filter((project) => project.status === status).length }))
+    .filter(({ count }) => count > 0);
 });
-const visibleProjects = computed(() =>
-  selectedStatus.value === "all"
-    ? projectsWithFormattedData.value
-    : projectsWithFormattedData.value.filter((project) => project.status === selectedStatus.value),
-);
+const visibleProjects = computed(() => projectsWithFormattedData.value.filter((project) =>
+  (selectedCategory.value === "all" || project.category === selectedCategory.value) &&
+  (selectedStatus.value === "all" || project.status === selectedStatus.value),
+));
+const projectAnchor = (project: ProjectWithComputedData) =>
+  project.id.split("/").at(-1)?.replace(/\.yml$/, "") ?? "";
+// Keep the site's original article IDs and the alternate fragments from the references.
+const referenceAnchors: Readonly<Record<string, string>> = {
+  "php-frontend-obfuscator": "php-obfuscator",
+  "cloudflare-analytics-proxy": "cloudflare-analytics-proxy-worker",
+  "gokay-biz": "gokay.biz",
+};
 </script>
 
 <template>
@@ -120,14 +138,17 @@ const visibleProjects = computed(() =>
     <header class="title">
       <h1>Projects &amp; <em>experiments</em></h1>
     </header>
-    <div class="filters" role="group" aria-label="Filter projects by status">
-      <button
-        v-for="filter in statusFilters"
-        :key="filter.status"
-        type="button"
-        :aria-pressed="selectedStatus === filter.status"
-        @click="selectedStatus = filter.status"
-      >{{ filter.status === "all" ? "All" : filter.status }} ({{ filter.count }})</button>
+    <div class="filters" role="group" aria-label="Filter projects by category">
+      <button v-for="filter in categoryFilters" :key="filter.category" type="button"
+        :aria-pressed="selectedCategory === filter.category" @click="selectedCategory = filter.category">
+        {{ filter.category === "all" ? "All" : filter.category }} ({{ filter.count }})
+      </button>
+      <label class="status-filter">Status
+        <select v-model="selectedStatus" aria-label="Filter projects by status">
+          <option value="all">All statuses</option>
+          <option v-for="filter in statusFilters" :key="filter.status" :value="filter.status">{{ filter.status }} ({{ filter.count }})</option>
+        </select>
+      </label>
     </div>
     <div class="directory">
       <div v-if="shouldShowSkeleton" class="directory-skeleton" role="status" aria-label="Loading projects">
@@ -137,13 +158,14 @@ const visibleProjects = computed(() =>
         v-for="project in visibleProjects"
         v-else
         :key="project.id"
-        :id="project.id.split('/').at(-1)?.replace(/\.yml$/, '')"
+        :id="projectAnchor(project)"
         class="project"
         :data-status="project.status"
+        :data-category="project.category"
       >
         <img class="prmark" src="/ink/marks/projects.svg" alt="" aria-hidden="true" />
         <div class="project-copy">
-          <h2>{{ project.title }}</h2>
+          <h2 :id="referenceAnchors[projectAnchor(project)]">{{ project.title }}</h2>
           <p class="tools">{{ project.techs.join(" · ") }}</p>
           <p v-for="(description, index) in project.description" :key="index">{{ description }}</p>
           <div class="prlinks">
@@ -159,10 +181,13 @@ const visibleProjects = computed(() =>
             </UtilLink>
           </div>
         </div>
-        <span class="state">{{ project.status }}</span>
+        <div class="project-meta">
+          <span class="category">{{ project.category }}</span>
+          <span v-if="project.status" class="state">{{ project.status }}</span>
+        </div>
       </article>
       <p v-if="!shouldShowSkeleton && visibleProjects.length === 0" class="empty-state">
-        No projects found for this status.
+        No projects match these filters.
       </p>
     </div>
   </div>

@@ -19,7 +19,8 @@ export const useContentData = () => {
     requiredPost: (path) => nuxtApp.runWithContext(() => queryCollection("posts").path(path).first()),
     optionalPage: (path) => nuxtApp.runWithContext(() => queryCollection("pages").path(path).first()),
     projects: (): Promise<ProjectsCollectionItem[]> => nuxtApp.runWithContext(() =>
-      queryCollection("projects").order("title", "DESC").all()),
+      queryCollection("projects").order("order", "ASC").all(),
+    ),
   };
 
   const runProgram = async <A, E>(program: Effect.Effect<A, E>, signal: AbortSignal): Promise<A> => {

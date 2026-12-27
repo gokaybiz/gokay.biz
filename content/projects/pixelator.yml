@@ -1,8 +1,9 @@
-title: Pixelator
-description: >
-  A command-line tool written in Go that transforms high-resolution images into stylized pixel art.
-
-  It transforms any image to it's pixelated version by downscaling and applying color quantization. Great for generating game assets or stylized datasets.
+title: 'Pixelator'
+description: 'A command-line tool that turns photos into pixel art by reducing the resolution and number of colors.'
+summary: 'I built a command-line tool that turns a photo into pixel art by shrinking it and limiting the number of colors.'
+order: 7
+category: Tools
+featured: 5
 techs:
   - Go
 links:

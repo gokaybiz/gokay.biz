@@ -7,7 +7,7 @@ featured: false
 createdAt: '2025-06-14T07:00:00.000Z'
 ---
 
-Netlify Functions provides serverless capabilities to your static sites. They're perfect for API endpoints, form handling, authentication, and any server-side logic you need without managing the entire infrastructure.
+Netlify Functions provide serverless capabilities for your site. They work well for API endpoints, form handling, authentication, and other server-side tasks without requiring you to manage a full server.
 
 
 ## What Are Netlify Functions?
@@ -21,10 +21,10 @@ Netlify Functions are serverless functions that run on AWS Lambda under the hood
 Each function is a JavaScript/TypeScript or Go file that exports a handler function. And Netlify automatically deploys them as serverless endpoints.
 
 ## Prerequisites and Setup
-First, install the Netlify CLI globally:
+Install the Netlify CLI globally with either npm or pnpm:
 ```bash
 npm install -g netlify-cli
-or
+# or
 pnpm add -g netlify-cli
 ```
 
@@ -73,7 +73,7 @@ Functions are served on `http://localhost:9999/.netlify/functions/[function-name
 Both automatically load your Netlify environment variables.
 
 ## Real Example: API with Error Handling
-Here's a mock function that fetches "music" data:
+Here is a small example function that returns Last.fm-style listening data:
 ```typescript music.ts
 export default async (req: Request) => {
   const headers = {
@@ -113,4 +113,4 @@ export default async (req: Request) => {
 };
 ```
 
-For real world-examples, you can check out the repository of this blog: [gh:gokay.biz/netlify/functions](https://github.com/gokaybiz/gokay.biz/tree/main/netlify/functions).
+For real-world examples, see this site’s [Netlify Functions source](https://github.com/gokaybiz/gokay.biz/tree/main/netlify/functions).

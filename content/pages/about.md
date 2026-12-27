@@ -2,6 +2,9 @@
 title: About me
 description: I’m Gökay Mehmet Biz. I write code for a living and, apparently, for my Swedish homework.
 createdAt: '2023-01-27T20:39:11.299Z'
+reuse:
+  message: Feel free to learn from and remix my posts. Please credit Gökay Mehmet Biz and link back to
+  url: https://gokay.biz
 desk:
   - label: OS
     value: Linux
@@ -20,9 +23,9 @@ I studied computer programming at Dokuz Eylül University in İzmir. These days 
 
 ## One more little script
 
-I sat down to study Swedish and ended up writing a flashcard generator. I wanted examples I could use in conversation, so I built a tool to check dictionary entries and turn them into Anki cards with audio.
+Learning Swedish gave me a new programming project. I wanted vocabulary cards I could check against a dictionary. Now I have [a whole workflow](/projects#swedish) for generating, reviewing and exporting them to Anki.
 
-Job hunting went much the same way. I kept seeing the same listings on different sites, so I wrote JobHunt to collect them in one place and keep the original ads.
+The job search went much the same way. I kept running into the same listings on different sites, so I wrote [JobHunt](/projects#jobhunt) to collect them in one place and keep the original ads.
 
 ## What do I do?
 
@@ -34,6 +37,7 @@ Writing a post makes me check whether I really understand what I’ve just figur
 
 ## Elsewhere on this site
 
+- Read my [résumé](/cv) or [download the printable CV (PDF)](/Gokay-Biz-CV.pdf).
 - Browse [the blog](/blog). You’re welcome to [reuse my posts with credit](#reuse).
 - Have a look at [my photos](/photos) or see [what I’ve been listening to](/songs).
 

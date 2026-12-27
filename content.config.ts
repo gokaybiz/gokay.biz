@@ -60,14 +60,21 @@ export const PageSchema = z.object({
     label: z.string().min(1),
     value: z.string().min(1),
   })).optional(),
+  reuse: z.object({
+    message: z.string().min(1),
+    url: z.string().url(),
+  }).optional(),
 });
 
 // Schema definitions with enums
 const ProjectStatusEnum = z.enum(["active", "completed", "maintained"]);
+const ProjectCategoryEnum = z.enum(["Tools", "Research", "Web"]);
 const ProjectLinkTypeEnum = z.enum([
   "github",
   "live",
   "demo",
+  "paper",
+  "contact",
   "case-study",
   "docs",
 ]);
@@ -77,19 +84,20 @@ export const ProjectSchema = z.object({
   title: z.string().min(1, "Title is missing"),
   description: z.string().min(1, "Project needs a description"),
   techs: z.array(z.string()).min(1, "Please provide at least one tech"),
-  status: ProjectStatusEnum.default("active"),
-  links: z
-    .array(
-      z.object({
-        type: ProjectLinkTypeEnum,
-        url: z.string(),
-      }),
-    )
-    .nullable(),
+  status: ProjectStatusEnum.optional(),
+  category: ProjectCategoryEnum,
+  order: z.number().int().positive(),
+  summary: z.string().min(1).optional(),
+  featured: z.number().int().positive().optional(),
+  links: z.array(z.object({
+    type: ProjectLinkTypeEnum,
+    url: z.string().refine((url) => (url.startsWith("/") && !url.startsWith("//")) || (url.startsWith("https://") && z.url().safeParse(url).success), "Expected an internal path or HTTPS URL"),
+  })).default([]),
 });
 
 // Type exports derived from schemas (single source of truth)
 export type ProjectStatus = z.infer<typeof ProjectStatusEnum>;
+export type ProjectCategory = z.infer<typeof ProjectCategoryEnum>;
 export type ProjectLinkType = z.infer<typeof ProjectLinkTypeEnum>;
 export type ProjectLink = {
   type: ProjectLinkType;
@@ -102,6 +110,11 @@ const contentConfig = {
     pages: defineCollection({
       type: "page",
       source: "pages/*.md",
+      schema: PageSchema,
+    }),
+    home: defineCollection({
+      type: "page",
+      source: "index.md",
       schema: PageSchema,
     }),
     posts: defineCollection({

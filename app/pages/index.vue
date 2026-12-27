@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { useSeo, useDayjs, useAsyncData } from "#imports";
+import type { ProjectsCollectionItem } from "@nuxt/content";
 import { useContentData } from "~/composables/useContentData";
 import { useLiveFeed } from "~/composables/useLiveFeed";
 import { computed, ref } from "vue";
@@ -19,6 +20,7 @@ const activities: Activity[] = [
   { icon: "ph:music-note-simple", description: "Exploring new music tastes." },
 ];
 
+const { data: homeIntro } = await useAsyncData("home-intro", () => queryCollection("home").first());
 const { latestPosts: readLatestPosts } = useContentData();
 const { data: latestPosts } = await useAsyncData("latest-posts", async (_nuxtApp, { signal }) => {
   try {
@@ -34,9 +36,14 @@ const { data: selectedProjects, status: projectStatus, error: projectError } = a
   "home-selected-projects",
   (_nuxtApp, { signal }) => readProjects(signal),
 );
+const featuredProjects = computed(() => (selectedProjects.value ?? [])
+  .filter((project) => typeof project.featured === "number")
+  .sort((a, b) => (a.featured ?? 0) - (b.featured ?? 0))
+  .slice(0, 5),
+);
 const selectedProjectIndex = ref(0);
 const moveProject = (delta: number) => {
-  const count = selectedProjects.value?.length ?? 0;
+  const count = featuredProjects.value.length;
   if (count > 0) selectedProjectIndex.value = (selectedProjectIndex.value + delta + count) % count;
 };
 const onReelKeydown = (event: KeyboardEvent) => {
@@ -48,11 +55,8 @@ const onReelKeydown = (event: KeyboardEvent) => {
   if (inPips) buttons[selectedProjectIndex.value]?.focus();
 };
 const projectAnchor = (id: string) => id.split("/").at(-1)?.replace(/\.yml$/, "") || "";
-const projectLinkLabel = (type: string) => ({ github: "Source code", live: "Live site", demo: "Demo", "case-study": "Case study", docs: "Documentation" }[type] || type.replace("-", " "));
-const projectSummary = (description: string) => {
-  const firstParagraph = description.split(/\n\s*\n/)[0]?.trim() || description.trim();
-  return firstParagraph.match(/^.*?[.!?](?=\s|$)/)?.[0] || firstParagraph;
-};
+const projectLinkLabel = (type: string) => ({ github: "Source code", live: "Live site", demo: "Demo", paper: "Read the paper", "case-study": "Case study", docs: "Documentation" }[type] || type.replace("-", " "));
+const projectSummary = (project: ProjectsCollectionItem) => project.summary || project.description.trim();
 const musicFeed = useLiveFeed("/api/songs");
 const latestTrack = computed(() => musicFeed.state.value.tag === "success" ? musicFeed.state.value.data.recentTracks[0] : undefined);
 const latestArtist = computed(() => {
@@ -73,37 +77,45 @@ const processedPosts = computed(() =>
     <div class="central">
       <section class="intro" aria-labelledby="home-title">
         <h1 id="home-title">Hi, I’m <em>Gökay!</em><img class="star" src="/ink/star.svg" alt="" /></h1>
-        <p>I started blogging at 13. Today I build web apps for researchers and freelance clients. I sat down to study Swedish and ended up writing a <NuxtLink to="/about#one-more-little-script">flashcard generator</NuxtLink>.</p>
+        <ContentRenderer v-if="homeIntro" :value="homeIntro" />
+        <div class="quick">
+          <NuxtLink to="/cv">View my résumé</NuxtLink>
+          <i aria-hidden="true">/</i>
+          <a href="/Gokay-Biz-CV.pdf" download="Gokay-Biz-CV.pdf"><Icon name="ph:floppy-disk" aria-hidden="true" /> CV (PDF)</a>
+          <i aria-hidden="true">/</i>
+          <NuxtLink to="/contact">Get in touch</NuxtLink>
+        </div>
       </section>
 
       <section class="reel" aria-label="Selected work" @keydown="onReelKeydown">
         <h2>Selected work</h2>
         <p v-if="projectStatus === 'pending'" class="reel-state" role="status">Loading projects…</p>
         <p v-else-if="projectError" class="reel-state" role="status">Selected work is temporarily unavailable.</p>
-        <p v-else-if="!selectedProjects?.length" class="reel-state">No projects to show yet.</p>
+        <p v-else-if="!featuredProjects.length" class="reel-state">No projects to show yet.</p>
         <div v-else class="viewer" aria-live="polite">
-          <article v-for="(project, index) in selectedProjects" :key="project.id" class="slide"
+          <article v-for="(project, index) in featuredProjects" :key="project.id" class="slide"
             :class="{ active: selectedProjectIndex === index }" :aria-hidden="selectedProjectIndex !== index"
             :inert="selectedProjectIndex !== index">
             <h3><NuxtLink :to="`/projects#${projectAnchor(project.id)}`">{{ project.title }}</NuxtLink></h3>
             <div class="tools">{{ project.techs.join(" / ") }}</div>
-            <p class="slide-description">{{ projectSummary(project.description) }}</p>
+            <p class="slide-description">{{ projectSummary(project) }}</p>
             <div class="jump">
               <template v-for="(link, linkIndex) in project.links" :key="`${link.type}-${linkIndex}`">
                 <span v-if="linkIndex" aria-hidden="true"> · </span>
-                <UtilLink :href="link.url">{{ projectLinkLabel(link.type) }}</UtilLink>
+                <NuxtLink v-if="link.type === 'contact'" :to="`/projects#${projectAnchor(project.id)}`">How it works</NuxtLink>
+                <UtilLink v-else :href="link.url">{{ projectLinkLabel(link.type) }}</UtilLink>
               </template>
             </div>
           </article>
         </div>
-        <button v-if="(selectedProjects?.length ?? 0) > 1" class="prev" type="button" aria-label="Previous project" @click="moveProject(-1)">
+        <button v-if="featuredProjects.length > 1" class="prev" type="button" aria-label="Previous project" @click="moveProject(-1)">
           <svg aria-hidden="true" viewBox="0 0 23 38" class="tri"><path d="M3 2Q11 10 20 19L4 36Z M4 3L2 33 8 28M5 9V26" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" /></svg>
         </button>
-        <button v-if="(selectedProjects?.length ?? 0) > 1" class="next" type="button" aria-label="Next project" @click="moveProject(1)">
+        <button v-if="featuredProjects.length > 1" class="next" type="button" aria-label="Next project" @click="moveProject(1)">
           <svg aria-hidden="true" viewBox="0 0 23 38" class="tri"><path d="M3 2Q11 10 20 19L4 36Z M4 3L2 33 8 28M5 9V26" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" /></svg>
         </button>
-        <div v-if="(selectedProjects?.length ?? 0) > 1" class="pips">
-          <button v-for="(project, index) in selectedProjects" :key="project.id" type="button"
+        <div v-if="featuredProjects.length > 1" class="pips">
+          <button v-for="(project, index) in featuredProjects" :key="project.id" type="button"
             :aria-label="`Show ${project.title}`" :aria-pressed="selectedProjectIndex === index"
             @click="selectedProjectIndex = index" />
         </div>

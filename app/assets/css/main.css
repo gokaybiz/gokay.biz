@@ -196,7 +196,11 @@ h1 em:after{bottom:-2px;height:5px}
 .project h2{font-size:27px}
 .project p{font-size:14px;line-height:1.55;margin:6px 0}
 .project .tools{margin-top:4px;color:var(--muted);font:12px/1.5 var(--mono)}
-.state{align-self:start;color:var(--muted);font:21px/1.2 var(--pen);text-align:right;text-transform:capitalize}
+.project-meta{display:flex;flex-direction:column;align-items:flex-end;gap:4px;color:var(--muted)}
+.project-meta .category{font:21px/1.2 var(--pen)}
+.project-meta .state{font:12px/1.5 var(--mono);text-transform:capitalize}
+.status-filter{display:flex;align-items:center;gap:8px;color:var(--muted);font-size:12px}
+.status-filter select{background:var(--paper);color:var(--ink);border:1px dashed var(--dash);padding:3px 6px}
 .prlinks{display:flex;flex-wrap:wrap;gap:7px 17px;margin-top:10px;font-size:13px}
 .project-link{display:inline-flex;align-items:center;gap:5px}
 .project-link .icon{width:16px;height:16px}
@@ -332,7 +336,8 @@ html.dark .content-page article.tutorial pre{background:#201f2e!important;color:
 .frame:nth-child(3n+1){transform:rotate(-.9deg)}
 .frame:nth-child(3n+2){transform:rotate(.7deg)}
 .frame:nth-child(3n){transform:rotate(-.3deg)}
-.frame:hover .photo,.frame:focus-visible .photo{outline:2.5px solid var(--red);outline-offset:1px}
+.frame:disabled{cursor:default}
+.frame:enabled:hover .photo,.frame:focus-visible .photo{outline:2.5px solid var(--red);outline-offset:1px}
 .photo-modal-backdrop{position:fixed;inset:0;z-index:50;display:grid;place-items:center;padding:24px;background:rgb(18 18 18 / 93%)}
 .photo-modal{position:relative;max-width:96vw;max-height:94vh;padding:14px;border:1px solid var(--ink);background:var(--paper)}
 .photo-preview{display:block;max-width:calc(96vw - 28px);max-height:calc(94vh - 28px);object-fit:contain}
@@ -473,7 +478,8 @@ html.dark .content-page article.tutorial pre{background:#201f2e!important;color:
  .face{width:94px;height:94px}
  .project{grid-template-columns:26px minmax(0,1fr);gap:0 9px;padding:17px 0}
  .project .prmark{width:24px;height:24px}
- .project .state{grid-column:2;justify-self:start;margin-top:5px;text-align:left;font-size:18px}
+ .project-meta{grid-column:2;flex-direction:row;align-items:baseline;gap:10px;margin-top:7px}
+ .project-meta .category{font-size:18px}
  .project h2{font-size:25px}
  .filters{font-size:13px;gap:7px 15px;margin-left:4px}
  .album{grid-template-columns:repeat(2,minmax(0,1fr));gap:16px 13px}
@@ -530,4 +536,55 @@ html.dark .content-page article.tutorial pre{background:#201f2e!important;color:
  .ribbon .mark-github{display:none}
  .ribbon .mark{width:15px}
  .homepage .face{width:78px;height:78px}
+}
+
+/* Sidebar badge is a small reference link, separate from the seven-item menu. */
+.badge-widget{margin:27px 6px 0;padding:15px 0 3px;border-top:1px dashed var(--dash);text-align:center}
+.badge-widget h2{margin-bottom:8px;font-size:21px}
+.badge-preview{display:block;width:88px;margin:0 auto;line-height:0}
+.badge-preview img{display:block;width:88px;height:31px}
+.badge-copy{margin-top:7px;font:12px/1.5 var(--mono)}
+.badge-fallback{display:block;margin-top:8px;text-align:left;font:11px/1.45 var(--mono)}
+.badge-fallback textarea{display:block;width:100%;min-height:84px;margin-top:4px;padding:5px;border:1px solid var(--dash);background:var(--paper);color:var(--ink);font:10px/1.4 var(--mono);overflow-wrap:anywhere}
+.intro .quick{display:flex;align-items:center;flex-wrap:wrap;gap:4px clamp(4px,1vw,12px);font-size:clamp(12px,3vw,14px);font-weight:bold}
+.intro .quick i{font-weight:normal;color:var(--muted)}
+.intro .quick a{display:inline-flex;align-items:center;gap:4px}
+@media (max-width:360px){.intro .quick{font:700 12px/1.6 Arial,sans-serif;gap:4px}.intro .quick .icon{display:none}}
+.cv-document :is(h1,h2,h3) a{color:inherit;text-decoration:none}
+.cv-page .page-body{max-width:none;margin:0;color:var(--ink);font:15px/1.5 Arial,"Segoe UI",sans-serif}
+.cv-document h1,.cv-document h2{font-family:var(--hand);font-weight:400}
+.cv-heading{display:flex;align-items:center;justify-content:space-between;gap:14px}
+.cv-heading h1{font-size:41px;line-height:1.12}
+.cv-role{margin-top:3px;font-weight:bold}
+.cv-city{display:none;color:var(--muted);font-weight:normal}
+@media screen and (max-width:490px){.cv-city{display:inline}}
+.cv-pdf{flex:none;padding:5px 9px;border:1px solid var(--dash);font-weight:bold;text-decoration:none}
+.cv-links{display:flex;flex-wrap:wrap;gap:4px 15px;margin:10px 0 15px;font:12px/1.5 var(--mono)}
+.cv-summary{margin-bottom:10px}
+.cv-section{margin-top:16px}
+.cv-section h2{display:flex;align-items:center;gap:12px;margin:0 0 7px;font-size:26px}
+.cv-section h2:after{content:"";height:7px;flex:1;background:url("/ink/rule.svg") center/100% 100% no-repeat;filter:var(--draw)}
+.cv-section h3{margin:9px 0 4px;font:700 15px/1.4 Verdana,Arial,sans-serif;letter-spacing:0}
+.cv-section p+p{margin-top:5px}
+@media (max-width:980px){.lane .badge-widget{display:none}.cv-heading{align-items:flex-start;flex-wrap:wrap}.cv-heading h1{font-size:36px}}
+@page resume{size:A4;margin:13mm 16mm}
+@media print{
+ html:has(.cv-page),body:has(.cv-page){page:resume;color-scheme:light;background:#fff!important;color:#111!important}
+ .site:has(.cv-page){width:100%;min-height:0;margin:0;padding:0;border:0;background:#fff!important}
+ body:has(.cv-page) :is(.mast,.status,.lane,footer,.skip,.theme-cord-track,.cv-pdf){display:none!important}
+ .book:has(.cv-page),main:has(.cv-page){display:block;width:100%;margin:0;padding:0}
+ .cv-page{--ink:#111;--draw:none;color:#111}
+ .cv-page .cv-document,.cv-page .cv-document p{font:10.4pt/1.38 Arial,sans-serif}
+ .cv-heading h1{font:bold 22pt/1.08 Georgia,serif;-webkit-text-stroke:0;transform:none;rotate:none}
+ .cv-section h2{display:block;-webkit-text-stroke:0;transform:none;rotate:none}
+ .cv-role{font-size:11pt;margin:3pt 0}
+ .cv-city{display:none!important}
+ .cv-links{gap:4pt 12pt;margin:5pt 0 9pt;font:9pt Arial,sans-serif}
+ .cv-section{margin-top:10pt;break-inside:avoid}
+ .cv-section h2{margin-bottom:5pt;font:bold 15pt/1.2 Georgia,serif}
+ .cv-section h2:after{height:1px;background:#555}
+ .cv-section h3{margin:6pt 0 3pt;font-size:10.5pt}
+ .cv-section p+p{margin-top:3pt}
+ .cv-page a{color:#173c7a;text-decoration:underline}
+ .cv-page :is(h1,h2,h3) a{color:inherit;text-decoration:none}
 }
