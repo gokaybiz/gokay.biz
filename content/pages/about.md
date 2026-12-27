@@ -1,6 +1,6 @@
 ---
 title: About me
-description: A little bit about who I am, what I do, and why I write.
+description: I’m Gökay Mehmet Biz. I write code for a living and, apparently, for my Swedish homework.
 createdAt: '2023-01-27T20:39:11.299Z'
 desk:
   - label: OS
@@ -12,27 +12,29 @@ desk:
   - label: Languages
     value: Turkish, English and a little Swedish
 ---
-Hi! I'm Gökay Mehmet Biz. My passion for software started early: at 13, I launched my first blog, experimenting with code, the internet, and anything tech I could get my hands on. That curiosity has only grown stronger over the years.
+## Who am I?
 
-Today, I'm a Fullstack Developer based in Stockholm, Sweden. For over four years, I've been building and optimizing web applications and comprehensive databases, especially for scientific research. I've contributed to international projects, co-authored publications, and enjoyed collaborating with diverse teams.
+I put my first blog online when I was 13. I liked writing, but I also wanted to know what would happen if I changed the code. I still do both [on this site](/projects#gokay-biz).
 
-## What Do I Do?
+I studied computer programming at Dokuz Eylül University in İzmir. These days I build web apps for researchers and freelance clients.
 
-- Develop modern web applications using JavaScript, TypeScript, Vue/React, Django, Node.js, Python, Go, SQL/NoSQL and more.
-- Work with large datasets, focusing on performance optimization and user experience.
-- Skilled in DevOps and cloud solutions (GCP, VPS management, Docker).
+## One more little script
 
-## Who Am I?
+I sat down to study Swedish and ended up writing a flashcard generator. I wanted examples I could use in conversation, so I built a tool to check dictionary entries and turn them into Anki cards with audio.
 
-- Always eager to learn and explore new technologies.
-- Believe in teamwork, sharing knowledge, and open communication.
-- Value clean, maintainable, and readable code as much as working solutions.
-- See mistakes as opportunities to grow and never shy away from trying new things.
+Job hunting went much the same way. I kept seeing the same listings on different sites, so I wrote JobHunt to collect them in one place and keep the original ads.
 
-## Why Do I Write?
+## What do I do?
 
-Writing helps me solidify what I learn and share it with others. On my blog, I continue to post about technical topics and personal experiences, and to connect with fellow curious minds.
+For a researcher, I built a way to search radiation biology data and export the results to Excel. For a client who takes bookings, I set up a Telegram alert for each new appointment.
 
----
+## Why do I write?
 
-<span class="social-prompt">Say hello:</span> <SocialLinks/> I'm here to keep learning, building, and sharing. See you around!
+Writing a post makes me check whether I really understand what I’ve just figured out. Sometimes it’s as practical as [testing a Netlify function on my own machine](/blog/netlify-functions).
+
+## Elsewhere on this site
+
+- Browse [the blog](/blog). You’re welcome to [reuse my posts with credit](#reuse).
+- Have a look at [my photos](/photos) or see [what I’ve been listening to](/songs).
+
+<span class="social-prompt">Say hello:</span> <SocialLinks/>

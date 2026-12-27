@@ -73,7 +73,7 @@ const processedPosts = computed(() =>
     <div class="central">
       <section class="intro" aria-labelledby="home-title">
         <h1 id="home-title">Hi, I’m <em>Gökay!</em><img class="star" src="/ink/star.svg" alt="" /></h1>
-        <p>I'm a full-stack web developer with a passion for creating functional applications.</p>
+        <p>I started blogging at 13. Today I build web apps for researchers and freelance clients. I sat down to study Swedish and ended up writing a <NuxtLink to="/about#one-more-little-script">flashcard generator</NuxtLink>.</p>
       </section>
 
       <section class="reel" aria-label="Selected work" @keydown="onReelKeydown">

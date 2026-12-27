@@ -147,6 +147,9 @@ h1 em:after{bottom:-2px;height:5px}
 .who b:before{content:"";position:absolute;z-index:-1;inset:39% -2% -7%;background:var(--blush);mask:url("/ink/swash.svg") center/100% 100% no-repeat;transform:rotate(-1deg)}
 .face{filter:grayscale(1) contrast(1.05)}
 .who p{margin:0}
+.profile-languages{font:12px/1.65 Arial,"Segoe UI",sans-serif}
+.profile-languages span{white-space:nowrap}
+.profile-location{display:none}
 .profile-item-icon{margin-right:4px}
 .rail section{margin-top:20px;border-top:1px dashed var(--dash);padding:19px 0 0;font-size:13px}
 .rail h2{position:relative;isolation:isolate;width:fit-content;font-size:25px;margin-bottom:9px}
@@ -401,8 +404,9 @@ html.dark .content-page article.tutorial pre{background:#201f2e!important;color:
  .rail{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:start;gap:14px;border:none;border-top:1px dashed var(--dash);padding:22px 0 0;margin-top:24px}
  .homepage .rail{grid-template-columns:repeat(3,minmax(0,1fr))}
  .about-rail,.contact-rail{margin-top:24px;padding:22px 0 0;border:0;border-top:1px dashed var(--dash)}
+ .about-rail{grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr))}
  .about-rail .identity,.contact-rail .identity{display:flex;align-items:center;justify-content:center;gap:24px}
- .about-rail .face,.contact-rail .face{width:82px;height:82px;margin:5px 0}
+ .about-rail .face,.contact-rail .face{flex:none;width:82px;height:82px;margin:5px 0}
  .about-rail .who,.contact-rail .who{text-align:left}
  .rail section{border:0;margin:0;padding:0}
  .reel{margin:33px -2px 24px;padding:31px 40px 18px}
@@ -485,6 +489,7 @@ html.dark .content-page article.tutorial pre{background:#201f2e!important;color:
  .tab:before,.tab:after{display:none}
  .tab .mark{position:static;width:19px;height:19px}
  .zone{display:none}
+ .profile-location{display:block}
  .base .end{flex-wrap:wrap;justify-content:center;white-space:normal}
  .status{font-size:11px}
  .tagline{font-size:20px}

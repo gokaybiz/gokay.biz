@@ -28,7 +28,8 @@ const profileData = computed(
     <div class="who">
       <b>Gökay Mehmet Biz</b>
       <p>he/him · Sagittarius</p>
-      <p>{{ profileData.location.split("<")[0]?.trim() || profileData.location }}</p>
+      <p class="profile-languages"><span lang="tr">Türkçe</span> · English · <span lang="sv">lite svenska</span></p>
+      <p class="profile-location">{{ profileData.location.split("<")[0]?.trim() || profileData.location }}</p>
     </div>
   </div>
 </template>

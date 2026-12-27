@@ -166,6 +166,15 @@ test("article TOC, heading anchors, and codebars remain reference-shaped and acc
       }));
       assert.equal(aboutTitleMetrics.text, "About me");
       assert.ok(aboutTitleMetrics.scrollWidth <= aboutTitleMetrics.width + 1);
+      const portrait = await page.locator(".about-rail .face").boundingBox();
+      assert.ok(portrait && portrait.width === portrait.height, "the desk section must not squeeze the portrait");
+      const location = page.locator(".profile-location");
+      const headerLocation = page.locator(".clock .zone");
+      assert.equal(await location.innerText(), await headerLocation.innerText());
+      assert.equal(await location.isVisible(), viewport.width <= 490);
+      assert.notEqual(await location.isVisible(), await headerLocation.isVisible());
+      assert.equal(await page.locator(".story .social-links").count(), 1);
+      assert.equal(await page.locator('.story a[href="#reuse"]').count(), 1);
       await page.evaluate(() => document.documentElement.classList.add("dark"));
       const aboutColors = await page.evaluate(() => ({
         paragraph: getComputedStyle(document.querySelector(".story p")!).color,
