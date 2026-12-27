@@ -1,10 +1,20 @@
 <script setup lang="ts">
-import { useDarkMode } from "#imports";
+import { useAsyncData, useDarkMode } from "#imports";
 import { useShellState } from "~/composables/useShellState";
+import { PROFILE_DATA_KEY } from "~/composables/useProfile";
+import type { ProfileCollectionItem } from "@nuxt/content";
 
 type NavLink = Readonly<{ title: string; to: string; icon: string }>;
 const toggleDarkMode = useDarkMode();
 const { theme } = useShellState();
+await useAsyncData<ProfileCollectionItem | null>(PROFILE_DATA_KEY, async () => {
+    try {
+        return await queryCollection("profile").first();
+    } catch (error) {
+        console.error("Unable to load shared profile content:", error);
+        return null;
+    }
+});
 
 const navLinks: ReadonlyArray<NavLink> = [
     { title: "Home", to: "/", icon: "/ink/marks/home.svg" },

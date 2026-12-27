@@ -9,6 +9,13 @@ test("résumé, sidebar badge fallback, and unavailable photo frames", { skip: !
   const browser = await chromium.launch({ headless: true });
   try {
     const desktop = await browser.newPage({ viewport: { width: 1200, height: 900 } });
+    const ssr = await desktop.request.get(`${baseUrl}/cv`);
+    const ssrHtml = await ssr.text();
+    assert.match(ssrHtml, /<h1[^>]*>Gökay Mehmet Biz<\/h1>/);
+    const ribbon = ssrHtml.match(/<nav class="ribbon"[^>]*>([\s\S]*?)<\/nav>/)?.[1] ?? "";
+    assert.match(ribbon, /href="https:\/\/github\.com\/gokaybiz"/);
+    assert.match(ribbon, /href="https:\/\/www\.linkedin\.com\/in\/gokaybiz\/"/);
+    assert.match(ssrHtml, /href="\/contact"[^>]*>Contact<\/a>/);
     const pageWarnings: string[] = [];
     desktop.on("console", (message) => { if (message.type() === "warning" || message.type() === "error") pageWarnings.push(message.text()); });
     desktop.on("pageerror", (error) => pageWarnings.push(error.message));
@@ -26,7 +33,26 @@ test("résumé, sidebar badge fallback, and unavailable photo frames", { skip: !
     const removed = await desktop.request.get(`${baseUrl}/Gokay-Biz-CV.pdf`);
     assert.doesNotMatch(removed.headers()["content-type"] ?? "", /application\/pdf/i);
     assert.notEqual((await removed.body()).subarray(0, 5).toString(), "%PDF-");
-    assert.equal(await desktop.locator(".cv-links a").evaluateAll((links) => links.some((a) => (a as HTMLAnchorElement).href.includes("127.0.0.1"))), false);
+    assert.deepEqual(await desktop.locator(".cv-links a").allTextContents(), ["Contact"]);
+    assert.equal(await desktop.locator('.cv-links a[href="/contact"]').count(), 1);
+    assert.equal(await desktop.locator('.cv-links a[href*="github"], .cv-links a[href*="linkedin"], .cv-links a[href^="mailto:"]').count(), 0);
+    const cvTitles = await desktop.locator(".cv-section").first().locator("p a, p strong").allTextContents();
+    for (const title of ["RadPhysBio", "RadBioBase", "NaturaProDB", "ChatLasso", "JobHunt", "Swedish Anki Deck", "Booking notifications"]) {
+      assert.ok(cvTitles.includes(title), `résumé includes ${title}`);
+    }
+    const directoryResponse = await desktop.request.get(`${baseUrl}/projects`);
+    const directoryHtml = await directoryResponse.text();
+    for (const title of cvTitles.filter((title) => title !== "Booking notifications")) {
+      assert.ok(directoryHtml.includes(`>${title}</h2>`), `directory includes résumé project ${title}`);
+    }
+    assert.match(directoryHtml, /href="https:\/\/github\.com\/gokaybiz\/radphysbio(?:\?[^\"]*)?"/);
+    assert.match(ssrHtml, /href="https:\/\/github\.com\/gokaybiz\/radphysbio"/);
+    const aboutSsr = await desktop.request.get(`${baseUrl}/about`);
+    const aboutHtml = await aboutSsr.text();
+    assert.match(aboutHtml, /Gökay Mehmet Biz/);
+    assert.match(aboutHtml, /href="https:\/\/github\.com\/gokaybiz"/);
+    assert.match(aboutHtml, /href="https:\/\/www\.linkedin\.com\/in\/gokaybiz\//);
+    assert.match(aboutHtml, /href="mailto:gkymhmt@gmail\.com"/);
     assert.deepEqual(pageWarnings, [], `unexpected browser warning or error: ${pageWarnings.join(" | ")}`);
     const badge = desktop.getByRole("heading", { name: "Link to me" });
     await badge.waitFor();

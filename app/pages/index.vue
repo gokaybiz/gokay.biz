@@ -3,6 +3,7 @@ import { useSeo, useDayjs, useAsyncData } from "#imports";
 import type { ProjectsCollectionItem } from "@nuxt/content";
 import { useContentData } from "~/composables/useContentData";
 import { useLiveFeed } from "~/composables/useLiveFeed";
+import { projectSlug } from "~/lib/content/project-slug";
 import { computed, ref } from "vue";
 
 interface Activity {
@@ -54,7 +55,7 @@ const onReelKeydown = (event: KeyboardEvent) => {
   moveProject(event.key === "ArrowRight" ? 1 : -1);
   if (inPips) buttons[selectedProjectIndex.value]?.focus();
 };
-const projectAnchor = (id: string) => id.split("/").at(-1)?.replace(/\.yml$/, "") || "";
+const projectAnchor = projectSlug;
 const projectLinkLabel = (type: string) => ({ github: "Source code", live: "Live site", demo: "Demo", paper: "Read the paper", "case-study": "Case study", docs: "Documentation" }[type] || type.replace("-", " "));
 const projectSummary = (project: ProjectsCollectionItem) => project.summary || project.description.trim();
 const musicFeed = useLiveFeed("/api/songs");

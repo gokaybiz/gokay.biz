@@ -1,4 +1,8 @@
 <script setup lang="ts">
+import { computed } from "#imports";
+import { useProfile } from "~/composables/useProfile";
+
+const profile = useProfile();
 type SocialPlatform = "github" | "linkedin" | "email";
 
 interface SocialLink {
@@ -7,23 +11,11 @@ interface SocialLink {
     icon: string;
 }
 
-const socialLinks: SocialLink[] = [
-    {
-        name: "github",
-        url: "https://github.com/gokaybiz",
-        icon: "ph-github-logo",
-    },
-    {
-        name: "linkedin",
-        url: "https://www.linkedin.com/in/gokaybiz/",
-        icon: "ph-linkedin-logo",
-    },
-    {
-        name: "email",
-        url: "mailto:gkymhmt@gmail.com",
-        icon: "ph-envelope",
-    },
-];
+const socialLinks = computed<SocialLink[]>(() => profile.value ? [
+    { name: "github", url: profile.value.github, icon: "ph-github-logo" },
+    { name: "linkedin", url: profile.value.linkedin, icon: "ph-linkedin-logo" },
+    { name: "email", url: profile.value.email, icon: "ph-envelope" },
+] : []);
 
 // Social icon color mapping
 const socialColorMap: Record<SocialPlatform, string> = {

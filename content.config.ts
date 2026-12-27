@@ -65,17 +65,24 @@ export const PageSchema = z.object({
     url: z.string().url(),
   }).optional(),
   cv: z.object({
-    name: z.string().min(1),
-    role: z.string().min(1),
-    links: z.array(z.object({ label: z.string().min(1), url: z.string().url() })),
-    sections: z.object({ work: z.string().min(1), tools: z.string().min(1), education: z.string().min(1) }),
-    workGroups: z.array(z.object({
+    contactLabel: z.string().min(1),
+    projectGroups: z.array(z.object({
       title: z.string().min(1),
-      entries: z.array(z.object({ title: z.string().min(1), url: z.string().url().optional(), description: z.string().min(1) })),
+      projectIds: z.array(z.string().min(1)),
+      entries: z.array(z.object({ title: z.string().min(1), description: z.string().min(1) })).optional(),
     })),
+    sections: z.object({ work: z.string().min(1), tools: z.string().min(1), education: z.string().min(1) }),
     tools: z.array(z.string().min(1)),
     education: z.object({ institution: z.string().min(1), location: z.string().min(1), program: z.string().min(1) }),
   }).optional(),
+});
+
+export const ProfileSchema = z.object({
+  name: z.string().min(1),
+  role: z.string().min(1),
+  github: z.string().url(),
+  linkedin: z.string().url(),
+  email: z.string().url(),
 });
 
 // Schema definitions with enums
@@ -138,6 +145,11 @@ const contentConfig = {
       type: "data",
       source: "projects/*.yml",
       schema: ProjectSchema,
+    }),
+    profile: defineCollection({
+      type: "data",
+      source: "profile.yml",
+      schema: ProfileSchema,
     }),
   },
 };

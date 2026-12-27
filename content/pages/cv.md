@@ -2,41 +2,23 @@
 title: Résumé
 description: Full-stack developer working across web applications, research data tools, and personal software projects.
 cv:
-  name: Gökay Mehmet Biz
-  role: Full-stack developer
-  links:
-    - label: gokay.biz
-      url: https://gokay.biz
-    - label: github.com/gokaybiz
-      url: https://github.com/gokaybiz
-    - label: linkedin.com/in/gokaybiz/
-      url: https://www.linkedin.com/in/gokaybiz/
-    - label: gokay.biz/contact
-      url: https://gokay.biz/contact
+  contactLabel: Contact
   sections:
     work: Selected work
     tools: Tools
     education: Education
-  workGroups:
+  projectGroups:
     - title: Research data projects
-      entries:
-        - title: RadPhysBio
-          url: https://github.com/gokaybiz/radphysbio
-          description: Built a Vue and Nuxt interface for searching radiation biology data, paging through results and exporting to Excel.
-        - title: RadBioBase
-          description: Built a search interface with Directus and PostgreSQL, indexed queries and reduced response sizes.
-        - title: NaturaProDB
-          description: Restructured Firebase data to support filtering, sorting and downloading records.
+      projectIds:
+        - radphysbio
+        - radbiobase
+        - naturaprodb
     - title: Software projects
+      projectIds:
+        - chatlasso
+        - jobhunt
+        - swedish
       entries:
-        - title: ChatLasso
-          url: https://github.com/gokaybiz/chatlasso
-          description: Built a TypeScript and Node.js backend for WhatsApp and Telegram that can summarize chats and find earlier messages.
-        - title: JobHunt
-          description: Built a Python and PostgreSQL job search service that keeps original listings, combines duplicates and ranks results locally.
-        - title: Swedish Anki Deck
-          url: https://github.com/gokaybiz/swedish-anki-deck
-          description: Built a workflow for checking dictionary entries and creating Swedish vocabulary cards for Anki.
         - title: Booking notifications
           description: Set up Telegram alerts for new appointments for a booking client.
   tools:

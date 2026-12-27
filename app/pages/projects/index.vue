@@ -4,6 +4,7 @@ import type { ProjectsCollectionItem } from "@nuxt/content";
 import type { ProjectCategory, ProjectLink, ProjectStatus } from "@/../content.config.ts";
 import { useSeo, useAsyncData } from "#imports";
 import { useContentData } from "~/composables/useContentData";
+import { projectSlug } from "~/lib/content/project-slug";
 import { computed, ref, watch } from "vue";
 interface ProjectWithComputedData
   extends Omit<ProjectsCollectionItem, "description"> {
@@ -123,8 +124,7 @@ const visibleProjects = computed(() => projectsWithFormattedData.value.filter((p
   (selectedCategory.value === "all" || project.category === selectedCategory.value) &&
   (selectedStatus.value === "all" || project.status === selectedStatus.value),
 ));
-const projectAnchor = (project: ProjectWithComputedData) =>
-  project.id.split("/").at(-1)?.replace(/\.yml$/, "") ?? "";
+const projectAnchor = (project: ProjectWithComputedData) => projectSlug(project.id);
 // Keep the site's original article IDs and the alternate fragments from the references.
 const referenceAnchors: Readonly<Record<string, string>> = {
   "php-frontend-obfuscator": "php-obfuscator",
