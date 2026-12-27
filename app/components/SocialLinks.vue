@@ -1,4 +1,8 @@
 <script setup lang="ts">
+import { computed } from "#imports";
+import { useProfile } from "~/composables/useProfile";
+
+const profile = useProfile();
 type SocialPlatform = "github" | "linkedin" | "email";
 
 interface SocialLink {
@@ -7,29 +11,17 @@ interface SocialLink {
     icon: string;
 }
 
-const socialLinks: SocialLink[] = [
-    {
-        name: "github",
-        url: "https://github.com/gokaybiz",
-        icon: "ph-github-logo",
-    },
-    {
-        name: "linkedin",
-        url: "https://www.linkedin.com/in/gokaybiz/",
-        icon: "ph-linkedin-logo",
-    },
-    {
-        name: "email",
-        url: "mailto:gkymhmt@gmail.com",
-        icon: "ph-envelope",
-    },
-];
+const socialLinks = computed<SocialLink[]>(() => profile.value ? [
+    { name: "github", url: profile.value.github, icon: "ph-github-logo" },
+    { name: "linkedin", url: profile.value.linkedin, icon: "ph-linkedin-logo" },
+    { name: "email", url: profile.value.email, icon: "ph-envelope" },
+] : []);
 
 // Social icon color mapping
-const socialColorMap: Record<string, string> = {
-    github: "text-black-500",
-    linkedin: "text-blue-500",
-    email: "text-slate-400",
+const socialColorMap: Record<SocialPlatform, string> = {
+    github: "social-github",
+    linkedin: "social-linkedin",
+    email: "social-email",
 };
 
 // Get color for social icon
@@ -41,15 +33,17 @@ const getSocialIconColor = (name: SocialPlatform): string => {
 </script>
 
 <template>
-    <div class="inline-flex gap-2 text-2xl">
+    <span class="social-links inline-flex gap-2 text-2xl">
         <template v-for="social in socialLinks" :key="social.name">
             <UtilLink
                 :href="social.url"
                 :blank="true"
-                :class="`${getSocialIconColor(social.name)} w-6 h-6`"
+                class="social-link"
+                :class="getSocialIconColor(social.name)"
             >
-                <Icon :name="social.icon" class="!w-6 !h-6" />
+                <Icon :name="social.icon" aria-hidden="true" />
+                <span>{{ social.name }}</span>
             </UtilLink>
         </template>
-    </div>
+    </span>
 </template>

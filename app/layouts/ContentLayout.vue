@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useProfile } from "~/composables/useProfile";
 import type {
     PostsCollectionItem,
     PagesCollectionItem,
@@ -107,6 +108,14 @@ const dayjs = useDayjs();
 const readingTime = useReadingTime();
 
 // --- Computed State ---
+const route = useRoute();
+const isArticlePage = computed(() => "tags" in props.page);
+const isAboutPage = computed(() => route.path === "/about");
+const isContactPage = computed(() => route.path === "/contact");
+const cv = computed(() => "cv" in props.page ? props.page.cv : undefined);
+const deskItems = computed(() => ("desk" in props.page ? props.page.desk ?? [] : []));
+const profile = useProfile();
+const reuse = computed(() => "reuse" in props.page ? props.page.reuse : undefined);
 const estimatedReadingTime = computed(() => {
     if (!props.page) return null;
 
@@ -117,6 +126,10 @@ const processedPageData = computed(
     (): ProcessedPageData =>
         createProcessedPageData(props.page, estimatedReadingTime.value),
 );
+const titleWords = computed(() => processedPageData.value.title.trim().split(/\s+/));
+const titleLead = computed(() => titleWords.value.slice(0, -1).join(" "));
+const titleLast = computed(() => titleWords.value.at(-1) || "Untitled");
+const articleDate = computed(() => props.page.createdAt ? dayjs(props.page.createdAt).format("DD MMM YYYY") : "");
 
 const pageMetadata = computed(
     (): PageMetadata => createMetadata(processedPageData.value),
@@ -156,7 +169,7 @@ const setupSeo = () => {
         setPageSeo({
             type: "website",
             title: processedPageData.value.title,
-            url: `https://gokay.biz${useRoute()?.path || "/"}`,
+            url: `https://gokay.biz${route.path || "/"}`,
             description:
                 processedPageData.value.description ||
                 "Explore this page on Gökay Biz - Full-Stack Developer portfolio and blog.",
@@ -172,89 +185,69 @@ watchEffect(() => {
     }
 });
 
-// --- Template Data ---
-const metadataItems = computed(() =>
-    [
-        {
-            id: "date",
-            show: pageMetadata.value.hasDate,
-            icon: "ph-calendar-dots-fill",
-            content: `${processedPageData.value.formattedDate} • (${processedPageData.value.relativeDate} ago)`,
-        },
-        {
-            id: "tags",
-            show: pageMetadata.value.hasTags,
-            icon: "ph-tag-fill",
-            content: formattedTags.value,
-        },
-        {
-            id: "reading-time",
-            show: pageMetadata.value.hasReadingTime,
-            icon: "ph-eye-fill",
-            content: `~${processedPageData.value.estimatedReadingTime} to read`,
-        },
-    ].filter((item) => item.show),
-);
+
 </script>
 
 <template>
     <div
-        class="responsive-screen doodle mt-10 bg-linear-to-b from-[#fffaf2] to-[#faffff] dark:from-[#23272e] dark:to-[#23282e]"
+        class="content-page"
+        :class="{ 'article-shell': isArticlePage, 'about-page': isAboutPage, 'contact-page': isContactPage, 'cv-page': !!cv }"
     >
-        <div class="md:py-4 md:px-3 doodle-border -mx-6 md:mx-0">
-            <header class="space-y-4 my-2">
-                <!-- Metadata Section -->
-                <div
-                    class="flex border-b-2 border-r-2 border-dashed border-orange-500/20 pb-2 justify-between items-center w-fit"
-                >
-                    <div
-                        class="flex flex-wrap items-center gap-x-6 gap-y-2 dark:text-white/30 text-black/50 text-xs md:text-sm pr-3 pl-1"
-                    >
-                        <div
-                            v-for="item in metadataItems"
-                            :key="item.id"
-                            class="flex items-center space-x-2"
-                        >
-                            <Icon
-                                :name="item.icon"
-                                class="!h-4 !w-4"
-                                aria-hidden="true"
-                            />
-                            <span>{{ item.content }}</span>
-                        </div>
-                    </div>
-                </div>
+        <header v-if="!cv" class="content-header" :class="{ posthead: isArticlePage }">
+            <NuxtLink v-if="isArticlePage" to="/blog" class="back">← Blog archive</NuxtLink>
+            <div class="content-heading">
+                <h1 :id="isContactPage ? 'get-in-touch' : undefined" class="article-title"><span v-if="titleLead">{{ titleLead }}</span>{{ titleLead ? ' ' : '' }}<em>{{ titleLast }}</em></h1>
+                <p v-if="processedPageData.description" class="article-description">
+                    {{ processedPageData.description }}
+                </p>
+            </div>
+            <div v-if="isArticlePage" class="postmeta">
+                <time :datetime="props.page.createdAt">{{ articleDate }}</time>
+                <i aria-hidden="true">/</i>
+                <span v-if="estimatedReadingTime">{{ estimatedReadingTime }} read</span>
+                <i v-if="estimatedReadingTime && processedPageData.tags.length" aria-hidden="true">/</i>
+                <span v-if="processedPageData.tags.length" class="tags">{{ formattedTags }}</span>
+            </div>
+        </header>
+        <hr v-if="isArticlePage" class="post-rule" />
 
-                <!-- Title and Description -->
-                <div class="space-y-2">
-                    <h1
-                        class="block text-3xl font-caveat font-bold text-stone-600 text-balance sm:text-5xl dark:text-white"
-                    >
-                        {{ processedPageData.title }}
-                    </h1>
-                    <p
-                        v-if="processedPageData.description"
-                        class="font-short-stack text-black/65 dark:text-white/50 text-pretty"
-                    >
-                        {{ processedPageData.description }}
-                    </p>
-                </div>
+        <BlogToH
+            v-if="isArticlePage && shouldShowTableOfContents && processedPageData.tocData"
+            :toc-data="processedPageData.tocData"
+        />
 
-                <hr />
-            </header>
-
-            <!-- Table of Contents -->
-            <BlogToH
-                v-if="shouldShowTableOfContents"
-                :toc-data="processedPageData.tocData"
-            />
-
-            <!-- Article Content -->
-            <article
-                class="max-w-full prose dark:prose-invert prose-a:no-underline font-inter break-words"
-            >
-                <slot />
-            </article>
+        <div v-if="isAboutPage" class="about-layout about">
+            <article class="story prose break-words"><slot /></article>
+            <aside class="rail about-rail">
+                <HomeProfileCard :show-languages="false" />
+                <section v-if="deskItems.length" class="about-facts">
+                    <h2>At my desk</h2>
+                    <dl>
+                        <template v-for="item in deskItems" :key="item.label">
+                            <dt>{{ item.label }}</dt><dd>{{ item.value }}</dd>
+                        </template>
+                    </dl>
+                </section>
+            </aside>
         </div>
+        <div v-else-if="isContactPage" class="contact-layout">
+            <article class="contact-body prose break-words"><slot /></article>
+            <aside class="contact-rail">
+                <HomeProfileCard />
+                <section class="contact-role">
+                    <h2>Work</h2>
+                    <NuxtLink to="/projects">Browse projects →</NuxtLink>
+                </section>
+            </aside>
+        </div>
+        <article v-else class="page-body break-words" :class="{ prose: !cv, tutorial: isArticlePage }">
+            <CvDocument v-if="cv" :cv="cv"><slot /></CvDocument>
+            <slot v-else />
+        </article>
+        <section v-if="isAboutPage && reuse" id="reuse" class="reuse" aria-labelledby="reuse-title">
+            <h2 id="reuse-title">Reuse with credit</h2>
+            <p>{{ reuse.message }}</p>
+            <p>Adapted from a post by {{ profile?.name }} on <NuxtLink :to="reuse.url">gokay.biz</NuxtLink>.</p>
+        </section>
     </div>
 </template>

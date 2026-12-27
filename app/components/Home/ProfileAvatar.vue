@@ -114,8 +114,8 @@ onScopeDispose(() => {
 .profile-avatar {
   position: relative;
   display: block;
-  width: 120px;
-  height: 120px;
+  width: 100%;
+  height: 100%;
   overflow: hidden;
   border-radius: 50%;
   --avatar-ink: #34251f;

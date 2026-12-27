@@ -1,14 +1,14 @@
 <script setup lang="ts">
 import type { ProjectsCollectionItem } from "@nuxt/content";
 
-import type { ProjectStatus, ProjectLink } from "@/../content.config.ts";
+import type { ProjectCategory, ProjectLink, ProjectStatus } from "@/../content.config.ts";
 import { useSeo, useAsyncData } from "#imports";
 import { useContentData } from "~/composables/useContentData";
-import { computed } from "vue";
+import { projectSlug } from "~/lib/content/project-slug";
+import { computed, ref, watch } from "vue";
 interface ProjectWithComputedData
   extends Omit<ProjectsCollectionItem, "description"> {
   readonly description: readonly string[];
-  readonly statusClasses: string;
   readonly formattedLinks: readonly {
     readonly type: ProjectLink["type"];
     readonly url: string;
@@ -19,31 +19,23 @@ interface ProjectWithComputedData
 
 // --- functions ---
 
-const getStatusClasses = (status: ProjectStatus): string => {
-  const statusMap: Record<ProjectStatus, string> = {
-    active: "bg-green-100 text-green-800",
-    completed: "bg-blue-100 text-blue-800",
-    maintained: "bg-purple-100 text-purple-800",
-  };
-
-  return statusMap[status] || "bg-gray-100 text-gray-800";
-};
-
 const getLinkIcon = (linkType: ProjectLink["type"]): string => {
   const iconMap: Record<ProjectLink["type"], string> = {
     github: "ph:github-logo",
     live: "ph:globe",
     demo: "ph:presentation-chart",
+    paper: "ph:article",
+    contact: "ph:envelope-simple",
     "case-study": "ph:file-text",
     docs: "ph:file-text",
   };
   return iconMap[linkType];
 };
 
-const formatLinkText = (linkType: string): string => linkType.replace("-", " ");
+const formatLinkText = (linkType: string): string => ({ github: "Source code", live: "Live site", demo: "Demo", paper: "Paper", contact: "Ask me about JobHunt" }[linkType] || linkType.replace("-", " "));
 const formatDescription = (description: string): string[] =>
   description
-    .split("\\n")
+    .split(/\n{2,}/)
     .map((line) => line.trim())
     .filter((line) => line.length > 0);
 
@@ -52,10 +44,9 @@ const transformProject = (
 ): ProjectWithComputedData => ({
   ...project,
   description: formatDescription(project.description || ""),
-  statusClasses: getStatusClasses(project.status as ProjectStatus),
   formattedLinks: (project.links || []).map((link) => ({
     ...link,
-    icon: getLinkIcon(link.type as ProjectLink["type"]),
+    icon: getLinkIcon(link.type),
     displayText: formatLinkText(link.type),
   })),
 });
@@ -104,94 +95,100 @@ setPageSeo({
 });
 
 const projectsWithFormattedData = computed(() =>
-  (projects.value || []).map(transformProject),
+  (projects.value ?? []).map(transformProject),
 );
+const selectedCategory = ref<ProjectCategory | "all">("all");
+const selectedStatus = ref<ProjectStatus | "all">("all");
+const route = useRoute();
+watch(() => route.hash, (hash) => {
+  if (!hash) return;
+  selectedCategory.value = "all";
+  selectedStatus.value = "all";
+});
+const categories: readonly ProjectCategory[] = ["Tools", "Research", "Web"];
+const categoryFilters = computed(() => [
+  { category: "all" as const, count: projectsWithFormattedData.value.length },
+  ...categories.map((category) => ({
+    category,
+    count: projectsWithFormattedData.value.filter((project) => project.category === category).length,
+  })),
+]);
+const statusFilters = computed(() => {
+  const allProjects = projectsWithFormattedData.value;
+  const statuses: readonly ProjectStatus[] = ["active", "maintained", "completed"];
+  return statuses
+    .map((status) => ({ status, count: allProjects.filter((project) => project.status === status).length }))
+    .filter(({ count }) => count > 0);
+});
+const visibleProjects = computed(() => projectsWithFormattedData.value.filter((project) =>
+  (selectedCategory.value === "all" || project.category === selectedCategory.value) &&
+  (selectedStatus.value === "all" || project.status === selectedStatus.value),
+));
+const projectAnchor = (project: ProjectWithComputedData) => projectSlug(project.id);
+// Keep the site's original article IDs and the alternate fragments from the references.
+const referenceAnchors: Readonly<Record<string, string>> = {
+  "php-frontend-obfuscator": "php-obfuscator",
+  "cloudflare-analytics-proxy": "cloudflare-analytics-proxy-worker",
+  "gokay-biz": "gokay.biz",
+};
 </script>
 
 <template>
-  <div class="responsive-screen doodle">
-    <fieldset class="doodle-border p-6 bg-white dark:bg-gray-900">
-      <legend class="px-4">
-        <h1
-          class="text-4xl font-caveat font-bold text-[#3c3c3c] dark:text-white"
-        >
-          Projects & Experiments
-        </h1>
-      </legend>
-
-      <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mt-8">
-        <template v-if="shouldShowSkeleton">
-          <div
-            v-for="i in 4"
-            :key="`skeleton-${i}`"
-            class="break-inside-avoid rounded-xl bg-gray-100 dark:bg-gray-800 h-56 animate-pulse p-6"
-          />
-        </template>
-        <div
-          v-else-if="projectsWithFormattedData.length > 0"
-          v-for="(project, index) in projectsWithFormattedData"
-          :key="index"
-          class="doodle-border-another p-6 rounded-xl bg-white dark:bg-gray-800 hover:shadow-lg transition-all duration-300 flex flex-col"
-        >
-          <div
-            class="flex items-center justify-between mb-4 sm:flex-nowrap flex-wrap"
-          >
-            <h2
-              class="text-2xl font-short-stack text-primary-600 dark:text-orange-300"
-            >
-              {{ project.title }}
-            </h2>
-            <span
-              :class="project.statusClasses"
-              class="px-3 py-1 rounded-full text-sm font-medium"
-            >
-              {{ project.status }}
-            </span>
-          </div>
-
-          <div class="flex-1">
-            <p
-              class="text-gray-600 dark:text-gray-300 mb-2"
-              v-for="description in project.description"
-            >
-              {{ description.trim() }}
-            </p>
-          </div>
-
-          <div class="mt-auto">
-            <div class="flex flex-wrap gap-2 mb-4">
-              <span
-                v-for="(tech, techIndex) in project.techs"
-                :key="techIndex"
-                class="px-2 py-1 bg-gray-100 dark:bg-gray-700 rounded-md text-sm text-gray-600 dark:text-gray-300"
-              >
-                {{ tech }}
-              </span>
-            </div>
-
-            <div class="flex flex-col md:flex-row gap-3">
-              <UtilLink
-                v-for="(link, linkIndex) in project.formattedLinks"
-                :key="linkIndex"
-                :href="link.url"
-                class="flex items-center px-4 py-2 doodle-border rounded-lg hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors"
-              >
-                <Icon :name="link.icon" class="!w-5 !h-5 mr-2" />
-                <span class="capitalize">{{ link.displayText }}</span>
-              </UtilLink>
-            </div>
-          </div>
-        </div>
-        <div v-else>
-          <p class="text-gray-500 dark:text-gray-400">Hey!</p>
-          <p class="text-gray-500 dark:text-gray-400">
-            It looks like there is no projects yet.
-          </p>
-          <p class="text-gray-500 dark:text-gray-400">
-            Check back later or explore my other sections.
-          </p>
-        </div>
+  <div class="route-page projects-page">
+    <header class="title">
+      <h1>Projects &amp; <em>experiments</em></h1>
+    </header>
+    <div class="filters" role="group" aria-label="Filter projects by category">
+      <button v-for="filter in categoryFilters" :key="filter.category" type="button"
+        :aria-pressed="selectedCategory === filter.category" @click="selectedCategory = filter.category">
+        {{ filter.category === "all" ? "All" : filter.category }} ({{ filter.count }})
+      </button>
+      <label class="status-filter">Status
+        <select v-model="selectedStatus" aria-label="Filter projects by status">
+          <option value="all">All statuses</option>
+          <option v-for="filter in statusFilters" :key="filter.status" :value="filter.status">{{ filter.status }} ({{ filter.count }})</option>
+        </select>
+      </label>
+    </div>
+    <div class="directory">
+      <div v-if="shouldShowSkeleton" class="directory-skeleton" role="status" aria-label="Loading projects">
+        <div v-for="i in 4" :key="`project-skeleton-${i}`" class="project-skeleton" />
       </div>
-    </fieldset>
+      <article
+        v-for="project in visibleProjects"
+        v-else
+        :key="project.id"
+        :id="projectAnchor(project)"
+        class="project"
+        :data-status="project.status"
+        :data-category="project.category"
+      >
+        <img class="prmark" src="/ink/marks/projects.svg" alt="" aria-hidden="true" />
+        <div class="project-copy">
+          <h2 :id="referenceAnchors[projectAnchor(project)]">{{ project.title }}</h2>
+          <p class="tools">{{ project.techs.join(" · ") }}</p>
+          <p v-for="(description, index) in project.description" :key="index">{{ description }}</p>
+          <div class="prlinks">
+            <UtilLink
+              v-for="(link, linkIndex) in project.formattedLinks"
+              :key="linkIndex"
+              :href="link.url"
+              class="project-link"
+            >
+              <Icon :name="link.icon" aria-hidden="true" />
+              <span>{{ link.displayText }}</span>
+              <span class="out" aria-hidden="true">↗</span>
+            </UtilLink>
+          </div>
+        </div>
+        <div class="project-meta">
+          <span class="category">{{ project.category }}</span>
+          <span v-if="project.status" class="state">{{ project.status }}</span>
+        </div>
+      </article>
+      <p v-if="!shouldShowSkeleton && visibleProjects.length === 0" class="empty-state">
+        No projects match these filters.
+      </p>
+    </div>
   </div>
 </template>

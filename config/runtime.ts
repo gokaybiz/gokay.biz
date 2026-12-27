@@ -8,8 +8,8 @@ export const runtimeConfig: RuntimeConfigType = {
 
 		// Config that is also exposed to the client side
 		public: {
-			timezone: "",
-			location: "",
+			timezone: "Europe/Stockholm",
+			location: "Stockholm, Sweden",
 			avatarUrl: "",
 			lastfmUser: "",
 			vscoUser: "",

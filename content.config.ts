@@ -56,14 +56,59 @@ export const PageSchema = z.object({
   description: z.string().min(1, "Description must not be empty"),
   createdAt: isoDateTimeSchema.default(defaultValues.createdAt),
   updatedAt: isoDateTimeSchema.optional(),
+  desk: z.array(z.object({
+    label: z.string().min(1),
+    value: z.string().min(1),
+  })).optional(),
+  reuse: z.object({
+    message: z.string().min(1),
+    url: z.string().url(),
+  }).optional(),
+  cv: z.object({
+    projectGroups: z.array(z.object({
+      title: z.string().min(1),
+      projectIds: z.array(z.string().min(1)),
+      entries: z.array(z.object({
+        title: z.string().min(1),
+        description: z.string().min(1),
+        links: z.array(z.object({ title: z.string().min(1), url: z.string().url() })).optional(),
+      })).optional(),
+    })),
+    sections: z.object({
+      experience: z.string().min(1),
+      tools: z.string().min(1),
+      education: z.string().min(1),
+    }),
+    experience: z.array(z.object({
+      title: z.string().min(1),
+      dates: z.string().min(1),
+      details: z.array(z.string().min(1)),
+      researchIds: z.array(z.string().min(1)).optional(),
+    })),
+    languages: z.array(z.string().min(1)),
+    tools: z.array(z.string().min(1)),
+    education: z.object({ institution: z.string().min(1), location: z.string().min(1), dates: z.string().min(1), program: z.string().min(1) }),
+  }).optional(),
+});
+
+export const ProfileSchema = z.object({
+  name: z.string().min(1),
+  role: z.string().min(1),
+  website: z.string().url(),
+  github: z.string().url(),
+  linkedin: z.string().url(),
+  email: z.string().url(),
 });
 
 // Schema definitions with enums
 const ProjectStatusEnum = z.enum(["active", "completed", "maintained"]);
+const ProjectCategoryEnum = z.enum(["Tools", "Research", "Web"]);
 const ProjectLinkTypeEnum = z.enum([
   "github",
   "live",
   "demo",
+  "paper",
+  "contact",
   "case-study",
   "docs",
 ]);
@@ -73,23 +118,27 @@ export const ProjectSchema = z.object({
   title: z.string().min(1, "Title is missing"),
   description: z.string().min(1, "Project needs a description"),
   techs: z.array(z.string()).min(1, "Please provide at least one tech"),
-  status: ProjectStatusEnum.default("active"),
-  links: z
-    .array(
-      z.object({
-        type: ProjectLinkTypeEnum,
-        url: z.string(),
-      }),
-    )
-    .nullable(),
+  status: ProjectStatusEnum.optional(),
+  category: ProjectCategoryEnum,
+  order: z.number().int().positive(),
+  summary: z.string().min(1).optional(),
+  cvSummary: z.string().min(1).optional(),
+  featured: z.number().int().positive().optional(),
+  links: z.array(z.object({
+    type: ProjectLinkTypeEnum,
+    year: z.number().int().min(1000).max(9999).optional(),
+    url: z.string().refine((url) => (url.startsWith("/") && !url.startsWith("//")) || (url.startsWith("https://") && z.url().safeParse(url).success), "Expected an internal path or HTTPS URL"),
+  })).default([]),
 });
 
 // Type exports derived from schemas (single source of truth)
 export type ProjectStatus = z.infer<typeof ProjectStatusEnum>;
+export type ProjectCategory = z.infer<typeof ProjectCategoryEnum>;
 export type ProjectLinkType = z.infer<typeof ProjectLinkTypeEnum>;
 export type ProjectLink = {
   type: ProjectLinkType;
   url: string;
+  year?: number;
 };
 
 // Content configuration
@@ -98,6 +147,11 @@ const contentConfig = {
     pages: defineCollection({
       type: "page",
       source: "pages/*.md",
+      schema: PageSchema,
+    }),
+    home: defineCollection({
+      type: "page",
+      source: "index.md",
       schema: PageSchema,
     }),
     posts: defineCollection({
@@ -109,6 +163,11 @@ const contentConfig = {
       type: "data",
       source: "projects/*.yml",
       schema: ProjectSchema,
+    }),
+    profile: defineCollection({
+      type: "data",
+      source: "profile.yml",
+      schema: ProfileSchema,
     }),
   },
 };

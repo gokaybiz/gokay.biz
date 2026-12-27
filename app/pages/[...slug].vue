@@ -3,30 +3,23 @@ import {
     useNormalizePath,
     useAsyncData,
 } from "#imports";
-import { useRoute, useRouter, navigateTo } from "#imports";
+import { useRoute, setResponseStatus } from "#imports";
 import { useContentData } from "~/composables/useContentData";
-import { computed, watch } from "vue";
+import { computed } from "vue";
 import ContentLayout from "~/layouts/ContentLayout.vue";
 
 const route = useRoute();
-const router = useRouter();
 const normalizePath = useNormalizePath();
 
 const normalizedPath = computed(() => normalizePath(route.path));
 const { optionalPage } = useContentData();
-const { data: page, status } = await useAsyncData(
+const { data: page, status, error } = await useAsyncData(
     computed(() => `page-${normalizedPath.value}`),
     (_nuxtApp, { signal }) => optionalPage(`/pages${normalizedPath.value}`, signal),
 );
 
-if (!page.value) {
-    await navigateTo("/404");
-}
-watch([page, status], ([value, state]) => {
-    if (!value && (state === "success" || state === "error")) {
-        void router.replace("/404");
-    }
-});
+if (error.value) throw error.value;
+if (import.meta.server && !page.value) setResponseStatus(404);
 </script>
 
 <template>
@@ -35,4 +28,5 @@ watch([page, status], ([value, state]) => {
             <ContentRenderer :value="page" />
         </ContentLayout>
     </div>
+    <NotFoundPage v-else-if="status === 'success'" />
 </template>

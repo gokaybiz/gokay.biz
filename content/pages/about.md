@@ -1,30 +1,44 @@
 ---
-title: About Me!
-description: A little bit about who I am, what I do, and why I write.
+title: About me
+description: I’m Gökay Mehmet Biz. I write code for a living and, apparently, for my Swedish homework.
 createdAt: '2023-01-27T20:39:11.299Z'
+reuse:
+  message: 'Feel free to learn from and remix my blog posts. Please include my name and a link to this site. For example:'
+  url: https://gokay.biz
+desk:
+  - label: OS
+    value: Linux
+  - label: Window manager
+    value: i3
+  - label: Editors
+    value: Neovim & Zed
+  - label: Languages
+    value: Turkish, English and a little Swedish
 ---
-Hi! I'm Gökay Mehmet Biz. My passion for softwares started early at 13, I launched my first blog, experimenting with code, the internet, and anything tech I could get my hands on. That curiosity has only grown stronger over the years.
+## Who am I?
 
-Today, I'm a Fullstack Developer based in Stockholm, Sweden. For over four years, I've been building and optimizing web applications and comprehensive databases, especially for scientific research. I've contributed to international projects, co-authored publications, and enjoyed collaborating with diverse teams.
+I put my first blog online when I was 13. I liked writing, but I also wanted to know what would happen if I changed the code. I still do both [on this site](/projects#gokay-biz).
 
-## What Do I Do?
+I studied computer programming at Dokuz Eylül University in İzmir. These days I build web apps for researchers and freelance clients.
 
-- Develop modern web applications using JavaScript, TypeScript, Vue/React, Django, Node.js, Python, GoLang, SQL/NoSQL and more.
-- Work with large datasets, focusing on performance optimization and user experience.
-- Skilled in DevOps and cloud solutions (GCP, VPS Managament, Docker).
+## One more little script
 
-## Who Am I?
+Learning Swedish gave me a new programming project. I wanted vocabulary cards I could check against a dictionary. Now I have [a whole workflow](/projects#swedish) for generating, reviewing and exporting them to Anki.
 
-- Always eager to learn and explore new technologies.
-- Believe in teamwork, sharing knowledge, and open communication.
-- Value clean, maintainable, and readable code as much as working solutions.
-- See mistakes as opportunities to grow and never shy away from trying new things.
+The job search went much the same way. I kept running into the same listings on different sites, so I wrote [JobHunt](/projects#jobhunt) to collect them in one place and keep the original ads.
 
-## Why Do I Write?
+## What do I do?
 
-Writing helps me solidify what I learn and share it with others. On my blog, I continue to post about both technical topics and personal experiences, inform, or just connect with fellow curious minds.
+For a researcher, I built a way to search radiation biology data and export the results to Excel. For a client who takes bookings, I set up a Telegram alert for each new appointment.
 
----
+## Why do I write?
 
-Feel free to connect with me on any of these; <SocialLinks/>
-I'm here to keep learning, building, and sharing. See you around!
+Writing a post makes me check whether I really understand what I’ve just figured out. Sometimes it’s as practical as [testing a Netlify function on my own machine](/blog/netlify-functions).
+
+## Elsewhere on this site
+
+- Read my [résumé](/cv).
+- Browse [the blog](/blog). You’re welcome to [reuse my posts with credit](#reuse).
+- Have a look at [my photos](/photos) or see [what I’ve been listening to](/songs).
+
+<span class="social-prompt">Say hello:</span> <SocialLinks/>

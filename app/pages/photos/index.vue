@@ -29,6 +29,7 @@ const sendImageMessage = (url: string, type: "load" | "error"): void => {
     imageStates.value[url] = transitionImage(imageState(url), { type });
 };
 const openModal = (photoUrl: string): void => {
+    if (!photos.value.some((photo) => photo.photo_url === photoUrl) || imageState(photoUrl).tag !== "loaded") return;
     galleryState.value = transitionGallery(galleryState.value, { type: "open", photoUrl });
 };
 const closeModalHandler = (): void => {
@@ -82,99 +83,65 @@ setPageSeo({
 </script>
 
 <template>
-    <div class="responsive-screen doodle">
-        <fieldset
-            class="doodle-border p-6 bg-white dark:bg-gray-900"
-            v-if="feed.state.value.tag !== 'failure'"
-        >
-            <legend class="px-4">
-                <h1
-                    class="text-4xl font-caveat font-bold text-[#3c3c3c] dark:text-white"
-                >
-                    Photo Gallery
-                </h1>
-            </legend>
-
-            <div class="mt-6">
-                <!-- Skeleton state -->
-                <div
-                    v-if="shouldShowSkeleton"
-                    class="columns-1 sm:columns-2 md:columns-3 gap-4 space-y-8 md:space-y-4"
-                >
-                    <div
-                        v-for="i in SKELETON_COUNT"
-                        :key="`skeleton-${i}`"
-                        class="break-inside-avoid rounded-lg bg-gray-100 dark:bg-gray-800 h-96 animate-pulse"
-                    />
+    <div class="route-page photos-page">
+        <section class="photography">
+            <header class="title">
+                <div class="row-title">
+                    <h1>Photo <em>gallery</em></h1>
+                    <hr />
+                    <span class="tiny exposures" aria-live="polite">{{ String(photos.length).padStart(2, "0") }} frames</span>
                 </div>
-
-                <!-- Gallery state -->
-                <div
-                    v-else-if="showGallery"
-                    class="columns-1 sm:columns-2 md:columns-3 gap-4 space-y-8 md:space-y-4"
-                >
-                    <div
-                        v-for="img in photos"
-                        :key="img.photo_url"
-                        class="break-inside-avoid relative group cursor-pointer mb-4 mx-auto"
-                        @click="openModal(img.photo_url)"
-                    >
-                        <div class="image-container relative min-h-64">
-                            <div
-                                v-if="imageState(img.photo_url).tag === 'pending'"
-                                class="absolute inset-0 h-64 rounded-lg bg-gray-100 dark:bg-gray-800 animate-pulse"
-                            />
-                            <div
-                                v-else-if="imageState(img.photo_url).tag === 'failed'"
-                                class="h-64 rounded-lg bg-gray-100 dark:bg-gray-800 flex items-center justify-center text-gray-500"
-                            >Image unavailable</div>
-                            <NuxtImg
-                                :src="img.photo_url"
-                                alt="Photography"
-                                class="w-full rounded-lg shadow-md transition-transform duration-300 group-hover:scale-105 fade-in"
-                                :class="{ 'opacity-0': imageState(img.photo_url).tag !== 'loaded' }"
-                                width="800"
-                                height="600"
-                                loading="lazy"
-                                @load="sendImageMessage(img.photo_url, 'load')"
-                                @error="sendImageMessage(img.photo_url, 'error')"
-                            />
-                            <div
-                                class="absolute inset-0 bg-black/20 opacity-0 group-hover:opacity-100 rounded-lg group-hover:scale-103 transition-[opacity,transform] duration-150 pointer-events-none"
-                            />
-                            <span
-                                class="absolute bottom-2 right-3 text-xs bg-white/80 dark:bg-black/60 dark:text-white/60 px-2 py-1 rounded font-mono"
-                            >{{ formatImageDate(img.date) }}</span>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- Empty state -->
-                <div v-else class="text-center text-gray-400 py-12">
-                    No photos found.
-                </div>
+            </header>
+            <div v-if="shouldShowSkeleton" class="album">
+                <div v-for="i in SKELETON_COUNT" :key="`skeleton-${i}`" class="photo-skeleton frame-skeleton" aria-hidden="true" />
             </div>
-        </fieldset>
+            <div v-else-if="showGallery" class="album">
+                <button
+                    v-for="(img, index) in photos"
+                    :key="img.photo_url"
+                    type="button"
+                    class="frame"
+                    :disabled="imageState(img.photo_url).tag !== 'loaded'"
+                    :aria-label="imageState(img.photo_url).tag === 'failed' ? `Photo ${index + 1} unavailable` : imageState(img.photo_url).tag === 'pending' ? `Photo ${index + 1} loading` : `Open photo ${index + 1} from ${formatImageDate(img.date)}`"
+                    @click="openModal(img.photo_url)"
+                >
+                    <span class="frame-image">
+                        <span v-if="imageState(img.photo_url).tag === 'pending'" class="photo-skeleton frame-loading" aria-hidden="true" />
+                        <span v-else-if="imageState(img.photo_url).tag === 'failed'" class="photo-unavailable">Image unavailable</span>
+                        <NuxtImg
+                            :src="img.photo_url"
+                            alt="Photography"
+                            class="photo fade-in"
+                            :class="{ 'photo-hidden': imageState(img.photo_url).tag !== 'loaded' }"
+                            width="800"
+                            height="600"
+                            loading="lazy"
+                            @load="sendImageMessage(img.photo_url, 'load')"
+                            @error="sendImageMessage(img.photo_url, 'error')"
+                        />
+                    </span>
+                    <span class="caption">
+                        <span class="photo-id">{{ String(index + 1).padStart(2, "0") }}</span>
+                        <span class="title-photo">{{ formatImageDate(img.date) }}</span>
+                    </span>
+                </button>
+            </div>
+            <p v-else-if="feed.state.value.tag === 'success'" class="empty-state">No photos found.</p>
+            <p v-else-if="feed.state.value.tag === 'failure'" class="feed-error">Failed to load photos.</p>
+        </section>
 
-        <!-- Modal for image preview -->
         <div
             v-if="isModalOpen"
-            class="fixed inset-0 z-50 flex items-center justify-center bg-black bg-opacity-70"
+            class="photo-modal-backdrop"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Photo preview"
             @click.self="closeModalHandler"
         >
-            <NuxtImg
-                :src="modalImageSrc"
-                class="max-h-[90vh] max-w-[90vw] rounded-lg shadow-2xl border-4 border-white"
-            />
-            <button
-                class="absolute top-6 right-6 text-white text-3xl font-bold cursor-pointer"
-                @click="closeModalHandler"
-            >
-                ×
-            </button>
-        </div>
-        <div v-if="feed.state.value.tag === 'failure'" class="p-10 text-center text-red-500">
-            Failed to load photos.
+            <div class="photo-modal">
+                <NuxtImg :src="modalImageSrc" alt="Photography preview" class="photo-preview" />
+                <button class="photo-modal-close" type="button" aria-label="Close photo preview" @click="closeModalHandler">×</button>
+            </div>
         </div>
     </div>
 </template>
@@ -193,7 +160,4 @@ setPageSeo({
   }
 }
 
-.image-container {
-  overflow: hidden;
-}
 </style>

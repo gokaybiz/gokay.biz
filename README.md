@@ -77,3 +77,13 @@ bun run preview
 ```
 
 Check out the [deployment documentation](https://nuxt.com/docs/getting-started/deployment) for more information.
+
+### VSCO photos troubleshooting
+
+For the Netlify photos function, open **Cloud compute > Functions > photos > Logs** after redeploying to inspect bounded VSCO failure records. Records contain only the failure stage and safe classification, optional upstream status or allowlisted connection code, and Node/OpenSSL versions; they never include request URLs, headers, credentials, response bodies, or raw errors. Example:
+
+```json
+{"event":"vsco.request_failed","stage":"site-lookup","kind":"http","status":403,"node":"24.22.3","openssl":"3.5.9"}
+```
+
+This diagnostic does not identify or fix the upstream cause. Local/Nitro photos handling remains silent.

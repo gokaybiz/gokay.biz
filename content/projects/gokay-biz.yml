@@ -1,12 +1,11 @@
-title: gokay.biz
-description: >
-  You're looking at it :)
-
-  gokay.biz is my personal website where I share my projects, blog posts and other content related to my work and interests.
+title: 'gokay.biz'
+description: 'My home on the web for projects, posts, photos and the songs I’ve been listening to.'
+order: 9
+category: Web
 techs:
   - Vue
   - Nuxt
-  - TailwindCSS
+  - Tailwind CSS
   - TypeScript
   - Node.js
 links:

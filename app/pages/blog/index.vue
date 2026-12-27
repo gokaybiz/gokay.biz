@@ -1,11 +1,12 @@
 <script setup lang="ts">
-import { useDayjs, useSeo, useAsyncData, useRoute, useRouter } from "#imports";
+import { useDayjs, useReadingTime, useSeo, useAsyncData, useRoute, useRouter } from "#imports";
 import { computed } from "vue";
 import { useContentData } from "~/composables/useContentData";
 
 const route = useRoute();
 const router = useRouter();
 const dayjs = useDayjs();
+const estimateReadingTime = useReadingTime();
 const { setPageSeo } = useSeo();
 
 // SEO Setup
@@ -50,6 +51,22 @@ const {
     (_nuxtApp, { signal }) => postsPage(currentPage.value, postsPerPage, signal),
     { watch: [currentPage] },
 );
+const { data: archivePosts } = await useAsyncData(
+    "posts-archive",
+    (_nuxtApp, { signal }) => postsPage(1, Math.max(posts.value?.total ?? postsPerPage, postsPerPage), signal),
+);
+const archiveMonths = computed(() => {
+    const counts = new Map<string, { label: string; count: number; path: string }>();
+    for (const post of archivePosts.value?.items ?? []) {
+        const month = dayjs(post.createdAt).format("YYYY-MM");
+        const entry = counts.get(month) ?? { label: dayjs(post.createdAt).format("MMMM YYYY"), count: 0, path: post.path };
+        entry.count += 1;
+        counts.set(month, entry);
+    }
+    return [...counts].map(([key, value]) => ({ key, ...value }));
+});
+const postReadingTime = (rawbody: unknown) => typeof rawbody === "string" && rawbody ? estimateReadingTime(rawbody) : null;
+const isLastPage = computed(() => Boolean(posts.value?.total) && currentPage.value * postsPerPage >= (posts.value?.total ?? 0));
 
 const nextPage = () => {
     if (posts?.value?.items && posts?.value.items.length >= postsPerPage) {
@@ -70,64 +87,44 @@ if (currentPage.value !== (Number(route.query.page) || 1)) {
 </script>
 
 <template>
-    <div class="responsive-screen doodle">
-        <fieldset class="bg-slate-200 dark:bg-gray-900">
-            <legend>
-                <h1
-                    class="text-4xl font-caveat font-bold mx-2 text-[#3c3c3c] dark:text-white"
-                >
-                    Blog Posts
-                </h1>
-            </legend>
-            <div v-if="!error && status !== 'pending' && posts?.items.length">
-                <transition-group name="fade" tag="ol" class="space-y-4 p-5">
-                    <li v-for="post in posts?.items" :key="post.id">
-                        <nuxt-link
-                            :to="`${post.path}`"
-                            class="text-sm md:text-xl font-short-stack font-normal flex"
-                        >
-                            <div
-                                class="p-4 rounded-lg transition-colors duration-200 doodle-border-another bg-stone-100 hover:bg-gray-50 dark:bg-gray-800 hover:dark:bg-gray-600 w-full flex flex-6/12 justify-between hover:text-blue-500 flex-wrap"
-                            >
-                                <h3
-                                    class="text-sm md:text-xl font-short-stack text-primary-500 dark:text-zinc-300 hover:text-primary"
-                                >
-                                    {{ post.title }}
-                                </h3>
-                                <p
-                                    class="font-caveat text-sm md:text-xl italic text-gray-600 dark:text-gray-300"
-                                >
-                                    {{ dayjs(post.createdAt).fromNow(true) }}
-                                    ago
-                                </p>
-                            </div>
-                        </nuxt-link>
-                    </li>
-                </transition-group>
-                <div class="flex justify-center p-4">
-                    <button
-                        @click="nextPage"
-                        :disabled="
-                            currentPage * postsPerPage >= (posts?.total || -1)
-                        "
-                        class="text-sm md:text-base px-4 py-2 mx-2 bg-gray-200 dark:bg-gray-600 dark:text-slate-300 rounded disabled:opacity-50 enabled:cursor-pointer"
-                    >
-                        Previous posts
-                    </button>
-                    <button
-                        @click="prevPage"
-                        :disabled="currentPage === 1"
-                        class="text-sm md:text-base px-4 py-2 mx-2 bg-gray-200 dark:bg-gray-600 dark:text-slate-300 rounded disabled:opacity-50 enabled:cursor-pointer"
-                    >
-                        Newer posts
-                    </button>
-                </div>
-            </div>
-            <p v-else-if="!error && status !== 'pending'">No posts found.</p>
-            <div v-else-if="error">
-                <p>{{ error.message }}</p>
-            </div>
-        </fieldset>
+    <div class="route-page blog-index">
+        <div class="bloglayout">
+            <section class="posts">
+                <header class="title"><h1>My <em>blog</em></h1></header>
+                <p v-if="status === 'pending'" class="empty-state">Loading posts…</p>
+                <template v-else-if="!error && posts?.items.length">
+                    <article v-for="post in posts.items" :key="post.id" class="blogpost">
+                        <div class="postmeta">
+                            <svg class="mark mark-pencil" viewBox="0 0 32 32" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 21.5 22.3 3.9c2.7-3 8.5 2.8 6.5 5l-16 17.4-9.3 3.2 3.5-8.4M7.2 21.2q3.5 1.1 5.6 5.1M20.2 6.9l5.6 4.8" stroke-width="1.85"/><path d="M10.2 22.2 22.4 9.1" stroke-width="1.6"/><path d="M5.6 25.1l2.8 2.4-4.9 2z" fill="currentColor" stroke="none"/></svg>
+                            <time :datetime="post.createdAt">{{ dayjs(post.createdAt).format("DD MMM YYYY") }}</time>
+                            <i v-if="postReadingTime(post.rawbody)" aria-hidden="true">/</i>
+                            <span v-if="postReadingTime(post.rawbody)">{{ postReadingTime(post.rawbody) }} read</span>
+                        </div>
+                        <h2><NuxtLink :to="post.path">{{ post.title }}</NuxtLink></h2>
+                        <p>{{ post.description }}</p>
+                        <span v-if="post.tags?.length" class="tags"><span v-for="tag in post.tags" :key="tag">#{{ tag }}</span></span>
+                        <NuxtLink :to="post.path" class="read">Read the post →</NuxtLink>
+                    </article>
+                    <hr v-if="isLastPage" />
+                    <p v-if="isLastPage" class="endnote">That’s the whole archive so far. <svg class="mark mark-heart" viewBox="0 0 32 32" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M16.9 28.4Q1.5 18.3 2.6 11.4C3.9 2.9 12.6 3.9 16.3 11 22.1-2.2 32.1 5.3 29 13.9q-1 4.7-12.3 14.4" stroke-width="1.85"/><path d="M6.7 12.7q-.2-3.1 2.7-3.5M22.1 20.1l3.1-3.8" stroke-width="1.6"/></svg></p>
+                </template>
+                <p v-else-if="!error" class="empty-state">No posts found.</p>
+                <p v-else class="feed-error">{{ error.message }}</p>
+                <nav v-if="posts && posts.total > postsPerPage" class="blog-pagination" aria-label="Blog pages">
+                    <button type="button" class="pagination-button" :disabled="currentPage === 1" @click="prevPage">Newer posts</button>
+                    <span>Page {{ currentPage }}</span>
+                    <button type="button" class="pagination-button" :disabled="currentPage * postsPerPage >= posts.total" @click="nextPage">Older posts</button>
+                </nav>
+            </section>
+            <aside class="rail archives" aria-label="Blog links">
+                <h2>Archive</h2>
+                <NuxtLink v-for="month in archiveMonths" :key="month.key" class="month" :to="month.path">{{ month.label }} <span>({{ month.count }})</span></NuxtLink>
+                <section class="blog-subscribe">
+                    <h2>Subscribe</h2>
+                    <a href="/blog/rss.xml"><Icon name="ph:rss" aria-hidden="true" />RSS feed</a>
+                </section>
+            </aside>
+        </div>
     </div>
 </template>
 <style scoped>

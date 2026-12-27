@@ -1,6 +1,7 @@
-title: Animated Video Thumbnails
-description: >
-  Python package to generate animated GIF thumbnails (like a preview strip) from video files.
+title: 'Animated Video Thumbnails'
+description: 'A Python package that makes animated GIF previews from video files.'
+order: 8
+category: Tools
 techs:
   - Python
 links:

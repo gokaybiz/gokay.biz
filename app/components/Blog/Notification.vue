@@ -65,8 +65,7 @@ const createContainerClasses = (
     config: NotificationConfig,
     prose: boolean,
 ): string => {
-    const baseClasses =
-        "bg-white/70 dark:bg-gray-900/80 rounded-xl px-3 py-2 mb-6 font-short-stack relative border-2 shadow-sm transition-all duration-200 hover:shadow-md hover:scale-[1.01] doodle-border-another";
+    const baseClasses = "notification relative";
     const proseClass = prose ? "" : "not-prose";
 
     return `${baseClasses} ${config.borderClasses} ${proseClass}`.trim();
@@ -105,13 +104,13 @@ const processedNotification = computed(
                 :class="processedNotification.config.iconClasses"
             />
             <span
-                class="font-caveat text-xl font-bold text-stone-700 dark:text-white/80 first-letter:uppercase"
+                class="notification-title"
             >
                 {{ processedNotification.title }}
             </span>
         </div>
         <div
-            class="text-base text-gray-700 dark:text-gray-200 font-short-stack"
+            class="notification-content"
         >
             <slot />
         </div>

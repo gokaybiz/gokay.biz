@@ -1,4 +1,5 @@
 // tlsHandler.ts
+import { constants } from "node:crypto";
 import { Agent, buildConnector, request, setGlobalDispatcher } from "undici";
 
 const ciphers = [
@@ -16,14 +17,42 @@ const ciphers = [
 ].join(":");
 
 const ecdhCurve = "X25519:P-256:P-384:P-521";
+const poolOptions = {
+	connections: 32,
+	keepAliveTimeout: 30_000,
+	keepAliveMaxTimeout: 300_000,
+	headersTimeout: 10_000,
+	bodyTimeout: 10_000,
+};
 
-const connector = buildConnector({ ciphers, ecdhCurve });
-const agent = new Agent({ connect: connector });
+export interface TlsHandlerOptions {
+	useH2?: boolean;
+}
+
+export function createTlsAgent({ useH2 = true }: TlsHandlerOptions = {}): Agent {
+	const connector = buildConnector({
+		allowH2: useH2,
+		ciphers,
+		ecdhCurve,
+		minVersion: "TLSv1.2",
+		maxVersion: "TLSv1.3",
+		requestOCSP: true,
+		secureOptions: constants.SSL_OP_NO_COMPRESSION | constants.SSL_OP_NO_SSLv3,
+	});
+	return new Agent({ ...poolOptions, allowH2: useH2, connect: connector });
+}
+
+const agent = createTlsAgent();
+const http1Agent = createTlsAgent({ useH2: false });
 setGlobalDispatcher(agent);
 
 export async function tlsRequest(
 	url: string,
 	opts: Parameters<typeof request>[1] = {},
+	tlsOptions: TlsHandlerOptions = {},
 ) {
-	return request(url, { ...opts, dispatcher: agent });
+	return request(url, {
+		...opts,
+		dispatcher: opts.dispatcher ?? (tlsOptions.useH2 === false ? http1Agent : agent),
+	});
 }

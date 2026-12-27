@@ -18,17 +18,14 @@ export const appConfig: AppConfig = {
         },
       ],
       link: [
-        { rel: "icon", type: "image/x-icon", href: "/favicon.ico" },
+        { rel: "preload", href: "/ink/biz-fineliner.woff", as: "font", type: "font/woff", crossorigin: "anonymous" },
+        { rel: "preload", href: "/ink/Caveat_400Regular.woff", as: "font", type: "font/woff", crossorigin: "anonymous" },
+        { rel: "preload", href: "/ink/DMMono_400Regular.woff", as: "font", type: "font/woff", crossorigin: "anonymous" },
+        { rel: "icon", type: "image/svg+xml", href: "/favicon.svg" },
         {
           rel: "apple-touch-icon",
           sizes: "180x180",
           href: "/apple-touch-icon.png",
-        },
-        {
-          rel: "icon",
-          type: "image/png",
-          sizes: "96x96",
-          href: "/favicon-96x96.png",
         },
         { rel: "manifest", href: "/site.webmanifest" },
       ],

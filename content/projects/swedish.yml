@@ -1,0 +1,14 @@
+title: 'Swedish Anki Deck'
+cvSummary: 'Added a resumable Python workflow for building vocabulary cards from dictionary entries, with validation and human review before export.'
+description: 'I wanted Swedish examples I could use in conversation. I built a tool to check dictionary entries and make flashcards with audio.'
+summary: 'I wanted Swedish examples I could use in conversation. I built a tool to check dictionary entries and make flashcards with audio.'
+order: 1
+category: Tools
+featured: 2
+techs:
+  - Python
+  - Anki
+  - Codex CLI
+links:
+  - type: github
+    url: https://github.com/gokaybiz/swedish-anki-deck

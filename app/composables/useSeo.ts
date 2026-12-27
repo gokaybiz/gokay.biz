@@ -1,3 +1,4 @@
+import { useProfile } from "~/composables/useProfile";
 import type {
   SeoData,
   SeoConfig,
@@ -33,7 +34,6 @@ const createDefaultSeoConfig = (): SeoConfig => ({
     description: "Full-Stack Web Developer",
     jobTitle: "Full-Stack Developer",
     organization: "Independent",
-    sameAs: ["https://github.com/gokaybiz", "https://linkedin.com/in/gokaybiz"],
   },
   twitterHandle: "@gokaybiz",
   locale: "en_US",
@@ -453,7 +453,13 @@ const createStructuredDataForType = (
 // Main composable
 export const useSeo = () => {
   const route = useRoute();
-  const config = createDefaultSeoConfig();
+  const profile = useProfile();
+  const defaults = createDefaultSeoConfig();
+  const config: SeoConfig = profile.value ? {
+    ...defaults,
+    siteUrl: profile.value.website.replace(/\/$/, ""),
+    author: { ...defaults.author, sameAs: [profile.value.github, profile.value.linkedin] },
+  } : defaults;
 
   const applySeo = (seoData: SeoData) => {
     const currentPath = route.path;

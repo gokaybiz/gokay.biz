@@ -1,27 +1,61 @@
 <script lang="ts" setup>
-defineProps({
-    links: Array as () => { title: string; to: string; icon: string }[],
-});
+import { useRoute } from "#imports";
+import { ref } from "vue";
+import { useProfile } from "~/composables/useProfile";
+import badgeSvg from "~/assets/ink/button-88.svg?raw";
+
+interface NavigationLink {
+    readonly title: string;
+    readonly to: string;
+    readonly icon: string;
+}
+
+defineProps<{ links: readonly NavigationLink[] }>();
+const route = useRoute();
+const profile = useProfile();
+const badgeWebsite = profile.value?.website;
+const copied = ref(false);
+const fallback = ref(false);
+const textarea = ref<HTMLTextAreaElement | null>(null);
+const badgeUrl = `data:image/svg+xml;base64,${btoa(String.fromCharCode(...new TextEncoder().encode(badgeSvg)))}`;
+const html = `<a href="${badgeWebsite}" aria-label="Gökay.biz site button"><img src="${badgeUrl}" width="88" height="31" alt="Gökay.biz"></a>`;
+async function copyBadge() {
+    copied.value = false;
+    try {
+        await navigator.clipboard.writeText(html);
+        fallback.value = false;
+        copied.value = true;
+    } catch {
+        fallback.value = true;
+        requestAnimationFrame(() => { textarea.value?.focus(); textarea.value?.select(); });
+    }
+}
 </script>
 
 <template>
-    <div
-        class="grid grid-cols-2 w-full gap-8 mt-10 md:w-auto md:grid-cols-3 md:gap-7 md:mt-0 md:-ml-60 md:pr-8"
-    >
-        <NuxtLink
-            v-for="link in links"
-            :key="link.title"
-            :to="link.to"
-            class="bg-white dark:bg-slate-900 p-6 rounded-xl shadow-sm hover:shadow-md transition-all duration-300 text-center group md:odd:rotate-4 md:even:-rotate-4 hover:scale-105 md:hover:rotate-0 doodle-border"
-        >
-            <div
-                class="text-4xl mb-2 group-hover:scale-110 transition-transform duration-200"
+    <aside class="lane">
+        <nav class="menu" aria-label="Main">
+            <NuxtLink
+                v-for="link in links"
+                :key="link.title"
+                :to="link.to"
+                class="tab"
+                :class="`t-${link.to.slice(1) || 'home'}`"
+                :aria-current="route.path === link.to || (link.to === '/blog' && route.path.startsWith('/blog/')) ? 'page' : undefined"
             >
-                <Icon :name="`${link.icon}-thin`" class="!w-12 !h-12" />
-            </div>
-            <div class="font-caveat text-2xl text-gray-700 dark:text-gray-300">
-                {{ link.title }}
-            </div>
-        </NuxtLink>
-    </div>
+                <img class="mark" :src="link.icon" alt="" aria-hidden="true" />
+                <span>{{ link.title }}</span>
+            </NuxtLink>
+        </nav>
+        <section v-if="badgeWebsite" class="badge-widget" aria-labelledby="badge-title">
+            <h2 id="badge-title">Link to me</h2>
+            <a class="badge-preview" :href="badgeWebsite" aria-label="Gökay.biz site button">
+                <img :src="badgeUrl" width="88" height="31" alt="Gökay.biz" />
+            </a>
+            <button type="button" class="badge-copy" aria-live="polite" @click="copyBadge">
+                {{ copied ? 'Copied!' : fallback ? 'Copy the selected HTML' : 'Copy HTML' }}
+            </button>
+            <label v-if="fallback" class="badge-fallback">Clipboard unavailable — copy this HTML<textarea ref="textarea" readonly :value="html" aria-label="HTML for Gökay.biz site button" /></label>
+        </section>
+    </aside>
 </template>

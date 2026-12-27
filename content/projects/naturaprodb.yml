@@ -1,0 +1,10 @@
+title: 'NaturaProDB'
+description: 'I reorganized the Firebase data so people could filter, sort and download records from the site.'
+order: 5
+category: Research
+techs:
+  - Firebase
+links:
+  - type: paper
+    year: 2021
+    url: https://doi.org/10.1155/2021/9993518

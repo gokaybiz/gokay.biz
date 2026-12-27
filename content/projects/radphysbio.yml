@@ -1,0 +1,16 @@
+title: 'RadPhysBio'
+description: 'I built the Vue and Nuxt interface for searching radiation biology data, paging through results and exporting them to Excel.'
+summary: 'I built the interface researchers use to search radiation biology data, filter results and export them to Excel. I also co-authored the paper.'
+order: 3
+category: Research
+featured: 1
+techs:
+  - Vue
+  - Nuxt
+  - IndexedDB
+links:
+  - type: github
+    url: https://github.com/gokaybiz/radphysbio
+  - type: paper
+    year: 2024
+    url: https://doi.org/10.3390/ijms25094729

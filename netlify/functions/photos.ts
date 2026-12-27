@@ -3,6 +3,7 @@ import type { Context, Config } from "@netlify/functions";
 import { createVscoService, resolveVscoUsername } from "@@/server/services/vsco";
 import { LiveFeedTransport } from "@@/server/services/liveFeedTransport";
 import { presentPhotos } from "@@/server/services/liveFeeds";
+import { logVscoFailure } from "@@/server/services/vscoDiagnostics";
 import { createResponse, isValidMethod } from "../utils";
 
 export const config: Config = { path: "/api/photos" };
@@ -13,6 +14,6 @@ export default async (req: Request, _context: Context) => {
 
 	const username = resolveVscoUsername(process.env.NUXT_PUBLIC_VSCO_USER, process.env.VSCO_USER);
 	const service = createVscoService({ username });
-	const result = await Effect.runPromise(presentPhotos(service.getImages()).pipe(Effect.provide(LiveFeedTransport.live)), { signal: req.signal });
+	const result = await Effect.runPromise(presentPhotos(service.getImages(), logVscoFailure).pipe(Effect.provide(LiveFeedTransport.live)), { signal: req.signal });
 	return createResponse(result, 200);
 };
