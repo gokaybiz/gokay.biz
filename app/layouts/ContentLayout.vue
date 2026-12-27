@@ -111,7 +111,7 @@ const route = useRoute();
 const isArticlePage = computed(() => "tags" in props.page);
 const isAboutPage = computed(() => route.path === "/about");
 const isContactPage = computed(() => route.path === "/contact");
-const isCvPage = computed(() => route.path === "/cv");
+const cv = computed(() => "cv" in props.page ? props.page.cv : undefined);
 const deskItems = computed(() => ("desk" in props.page ? props.page.desk ?? [] : []));
 const reuse = computed(() => "reuse" in props.page ? props.page.reuse : undefined);
 const estimatedReadingTime = computed(() => {
@@ -189,9 +189,9 @@ watchEffect(() => {
 <template>
     <div
         class="content-page"
-        :class="{ 'article-shell': isArticlePage, 'about-page': isAboutPage, 'contact-page': isContactPage, 'cv-page': isCvPage }"
+        :class="{ 'article-shell': isArticlePage, 'about-page': isAboutPage, 'contact-page': isContactPage, 'cv-page': !!cv }"
     >
-        <header v-if="!isCvPage" class="content-header" :class="{ posthead: isArticlePage }">
+        <header v-if="!cv" class="content-header" :class="{ posthead: isArticlePage }">
             <NuxtLink v-if="isArticlePage" to="/blog" class="back">← Blog archive</NuxtLink>
             <div class="content-heading">
                 <h1 :id="isContactPage ? 'get-in-touch' : undefined" class="article-title"><span v-if="titleLead">{{ titleLead }}</span>{{ titleLead ? ' ' : '' }}<em>{{ titleLast }}</em></h1>
@@ -238,8 +238,9 @@ watchEffect(() => {
                 </section>
             </aside>
         </div>
-        <article v-else class="page-body break-words" :class="{ prose: !isCvPage, tutorial: isArticlePage }">
-            <slot />
+        <article v-else class="page-body break-words" :class="{ prose: !cv, tutorial: isArticlePage }">
+            <CvDocument v-if="cv" :cv="cv"><slot /></CvDocument>
+            <slot v-else />
         </article>
         <p v-if="isAboutPage && reuse" class="reuse" id="reuse">
             {{ reuse.message }} <NuxtLink :to="reuse.url">gokay.biz</NuxtLink>.

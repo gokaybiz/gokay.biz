@@ -64,6 +64,19 @@ export const PageSchema = z.object({
     message: z.string().min(1),
     url: z.string().url(),
   }).optional(),
+  cv: z.object({
+    name: z.string().min(1),
+    role: z.string().min(1),
+    pdf: z.object({ label: z.string().min(1), href: z.string().min(1), download: z.string().min(1) }),
+    links: z.array(z.object({ label: z.string().min(1), url: z.string().url() })),
+    sections: z.object({ work: z.string().min(1), tools: z.string().min(1), education: z.string().min(1) }),
+    workGroups: z.array(z.object({
+      title: z.string().min(1),
+      entries: z.array(z.object({ title: z.string().min(1), url: z.string().url().optional(), description: z.string().min(1) })),
+    })),
+    tools: z.array(z.string().min(1)),
+    education: z.object({ institution: z.string().min(1), location: z.string().min(1), program: z.string().min(1) }),
+  }).optional(),
 });
 
 // Schema definitions with enums

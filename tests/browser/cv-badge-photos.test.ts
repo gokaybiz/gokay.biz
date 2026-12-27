@@ -9,21 +9,26 @@ test("résumé, sidebar badge fallback, and unavailable photo frames", { skip: !
   const browser = await chromium.launch({ headless: true });
   try {
     const desktop = await browser.newPage({ viewport: { width: 1200, height: 900 }, acceptDownloads: true });
-    await desktop.addInitScript(() => {
-      Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText: async () => { throw new Error("clipboard denied"); } } });
-    });
+    const pageWarnings: string[] = [];
+    desktop.on("console", (message) => { if (message.type() === "warning" || message.type() === "error") pageWarnings.push(message.text()); });
+    desktop.on("pageerror", (error) => pageWarnings.push(error.message));
+    await desktop.addInitScript('Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText: async function() { throw new Error("clipboard denied"); } } });');
     await desktop.goto(`${baseUrl}/cv`, { waitUntil: "domcontentloaded" });
     await desktop.waitForFunction(() => (document.querySelector("#__nuxt") as HTMLElement & { __vue_app__?: { $nuxt?: { isHydrating: boolean } } } | null)?.__vue_app__?.$nuxt?.isHydrating === false, undefined, { timeout: 15_000 });
     await desktop.getByRole("heading", { name: "Gökay Mehmet Biz" }).waitFor();
     assert.deepEqual(await desktop.locator('nav[aria-label="Main"] a').allTextContents(), ["Home", "Résumé", "Projects", "Blog", "About", "Photos", "Songs", "Contact"]);
     assert.equal(await desktop.locator('.menu [aria-current="page"]').getAttribute("href"), "/cv");
     assert.equal(await desktop.locator('.menu [download], .menu a[href$=".pdf"]').count(), 0);
+    assert.equal(await desktop.getByRole("heading", { name: "Research data projects" }).count(), 1);
+    assert.equal(await desktop.locator('.cv-section a[href="https://github.com/gokaybiz/radphysbio"]').textContent(), "RadPhysBio");
+    assert.equal(await desktop.locator(".cv-section strong").filter({ hasText: "RadBioBase" }).count(), 1);
     const pdfLink = desktop.locator('a[href="/Gokay-Biz-CV.pdf"]');
     assert.equal(await pdfLink.count(), 1);
     const downloadPromise = desktop.waitForEvent("download");
     await pdfLink.click();
     assert.equal((await downloadPromise).suggestedFilename(), "Gokay-Biz-CV.pdf");
     assert.equal(await desktop.locator(".cv-links a").evaluateAll((links) => links.some((a) => (a as HTMLAnchorElement).href.includes("127.0.0.1"))), false);
+    assert.deepEqual(pageWarnings, [], `unexpected browser warning or error: ${pageWarnings.join(" | ")}`);
     const badge = desktop.getByRole("heading", { name: "Link to me" });
     await badge.waitFor();
     await desktop.getByRole("button", { name: "Copy HTML" }).click();
