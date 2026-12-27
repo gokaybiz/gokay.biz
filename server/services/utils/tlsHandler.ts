@@ -18,7 +18,14 @@ const ciphers = [
 const ecdhCurve = "X25519:P-256:P-384:P-521";
 
 const connector = buildConnector({ ciphers, ecdhCurve });
-const agent = new Agent({ connect: connector });
+const agent = new Agent({
+	connect: connector,
+	connections: 32,
+	keepAliveTimeout: 30_000,
+	keepAliveMaxTimeout: 300_000,
+	headersTimeout: 10_000,
+	bodyTimeout: 10_000,
+});
 setGlobalDispatcher(agent);
 
 export async function tlsRequest(
