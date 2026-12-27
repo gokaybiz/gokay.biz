@@ -37,7 +37,6 @@ export function createTlsAgent({ useH2 = true }: TlsHandlerOptions = {}): Agent 
 		minVersion: "TLSv1.2",
 		maxVersion: "TLSv1.3",
 		requestOCSP: true,
-		maxCachedSessions: 300,
 		secureOptions: constants.SSL_OP_NO_COMPRESSION | constants.SSL_OP_NO_SSLv3,
 	});
 	return new Agent({ ...poolOptions, allowH2: useH2, connect: connector });
