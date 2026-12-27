@@ -1,4 +1,4 @@
-import { Context, Effect, Layer, Schema } from "effect";
+import { Context, Duration, Effect, Layer, Schema } from "effect";
 import { tlsRequest } from "~/../server/services/utils/tlsHandler";
 
 export const LiveFeedStageSchema = Schema.Literals(["site-lookup", "media-list", "image-head"]);
@@ -46,15 +46,36 @@ export interface LiveFeedTransportService {
 	readonly head: (url: string, headers?: Record<string, string>) => Effect.Effect<string, LiveFeedError>;
 }
 
+const attemptTimeout = Duration.seconds(8);
+const errorDrainLimit = 128 * 1024;
+const errorDrainTimeoutMs = 100;
+
 export class LiveFeedTransport extends Context.Service<LiveFeedTransport, LiveFeedTransportService>()(
 	"gokay/live-feed/LiveFeedTransport",
 ) {
-	static readonly live = Layer.succeed(LiveFeedTransport, LiveFeedTransport.of({
-		requestJson: (url, headers) => Effect.tryPromise({
-			try: async (signal) => {
+	static readonly live = LiveFeedTransport.layer();
+	static layer(timeout = attemptTimeout) {
+		const attempt = <A>(operation: string, run: (signal: AbortSignal) => Promise<A>) =>
+			Effect.tryPromise({
+				try: run,
+				catch: (cause) => {
+					if (cause instanceof LiveFeedError) return cause;
+					return new LiveFeedError({ message: `${operation} failed`, ...classifyVscoFailure(cause) });
+				},
+			}).pipe(Effect.timeoutOrElse({
+				duration: timeout,
+				orElse: () => Effect.fail(new LiveFeedError({ message: `${operation} timed out`, kind: "timeout" })),
+			}));
+
+		return Layer.succeed(LiveFeedTransport, LiveFeedTransport.of({
+			requestJson: (url, headers) => attempt("Upstream request", async (signal) => {
 				const response = await tlsRequest(url, { headers, signal });
 				if (response.statusCode < 200 || response.statusCode >= 300) {
-					await response.body.dump({ limit: 131072, signal });
+					// Drain small bodies for connection reuse. Cleanup must not mask a known HTTP status.
+					void response.body.dump({
+						limit: errorDrainLimit,
+						signal: AbortSignal.timeout(errorDrainTimeoutMs),
+					}).catch(() => undefined);
 					throw new LiveFeedError({ message: "Upstream request failed", status: response.statusCode, kind: "http" });
 				}
 				try {
@@ -63,26 +84,14 @@ export class LiveFeedTransport extends Context.Service<LiveFeedTransport, LiveFe
 					if (cause instanceof SyntaxError) throw new LiveFeedError({ message: "Invalid upstream JSON", kind: "invalid-json" });
 					throw cause;
 				}
-			},
-			catch: (cause) => {
-				if (cause instanceof LiveFeedError) return cause;
-				const failure = classifyVscoFailure(cause);
-				return new LiveFeedError({ message: "Upstream request failed", kind: failure.kind, code: failure.code });
-			},
-		}),
-		head: (url, headers) => Effect.tryPromise({
-			try: async (signal) => {
+			}),
+			head: (url, headers) => attempt("Media redirect", async (signal) => {
 				const response = await fetch(url, { method: "HEAD", redirect: "follow", signal, headers });
 				if (!response.ok) throw new LiveFeedError({ message: "Media redirect failed", status: response.status, kind: "http" });
 				return response.url;
-			},
-			catch: (cause) => {
-				if (cause instanceof LiveFeedError) return cause;
-				const failure = classifyVscoFailure(cause);
-				return new LiveFeedError({ message: "Media redirect failed", kind: failure.kind, code: failure.code });
-			},
-		}),
-	}));
+			}),
+		}));
+	}
 }
 
 export const decodeUpstream = <S extends Schema.Constraint>(schema: S) => {

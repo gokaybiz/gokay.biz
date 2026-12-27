@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { createServer, type IncomingHttpHeaders } from "node:http";
 import { test } from "node:test";
-import { Effect, Layer } from "effect";
+import { Duration, Effect, Layer } from "effect";
 import { loadPhotos, loadSongs, presentPhotos, presentSongs } from "../server/services/liveFeeds";
 import { classifyVscoFailure, LiveFeedError, LiveFeedTransport, type LiveFeedTransportService } from "../server/services/liveFeedTransport";
 import { createVscoService, resolveVscoUsername } from "../server/services/vsco";
@@ -257,7 +257,7 @@ test("VSCO default presenter remains silent on failure", async () => {
 	try {
 		assert.deepEqual(await Effect.runPromise(presentPhotos(Effect.fail(new LiveFeedError({
 			message: "private-failure", stage: "site-lookup", kind: "http", status: 403,
-		})))), []);
+		}))).pipe(Effect.provide(LiveFeedTransport.live))), []);
 		assert.equal(logged, 0);
 	} finally {
 		console.warn = originalWarn;
@@ -301,6 +301,136 @@ test("VSCO site lookup failures retry without poisoning later lookups", async ()
 	};
 	assert.deepEqual(await withTransport(presentPhotos(loadPhotos("retry-user")), service), []);
 	assert.equal(attempts, 2);
+});
+
+test("JSON terminal failures execute once and transient failures have two retries", async () => {
+	for (const [kind, status, expected] of [
+		["http", 403, 1], ["http", 429, 1], ["tls", undefined, 1], ["timeout", undefined, 1],
+		["invalid-json", undefined, 1], ["http", 503, 3],
+	] as const) {
+		let attempts = 0;
+		const service: LiveFeedTransportService = {
+			requestJson: () => Effect.suspend(() => {
+				attempts++;
+				return Effect.fail(new LiveFeedError({ message: "fixture", status, kind }));
+			}),
+			head: (url) => Effect.succeed(url),
+		};
+		assert.deepEqual(await withTransport(presentPhotos(loadPhotos("fixture")), service), []);
+		assert.equal(attempts, expected, `${kind} ${status}`);
+	}
+});
+
+test("JSON recovers after a transient 503 and requests the media list once", async () => {
+	let lookups = 0;
+	let lists = 0;
+	const service: LiveFeedTransportService = {
+		requestJson: (url) => Effect.suspend((): Effect.Effect<unknown, LiveFeedError> => {
+			if (url.includes("/sites?")) {
+				lookups++;
+				return lookups === 1
+					? Effect.fail(new LiveFeedError({ message: "busy", status: 503, kind: "http" }))
+					: Effect.succeed({ sites: [{ id: 8 }] });
+			}
+			lists++;
+			return Effect.succeed({ media: [] });
+		}),
+		head: (url) => Effect.succeed(url),
+	};
+	assert.deepEqual(await withTransport(loadPhotos("recover"), service), []);
+	assert.deepEqual({ lookups, lists }, { lookups: 2, lists: 1 });
+});
+
+test("native JSON preserves a refused status and closes a stalled error body", { timeout: 5000 }, async () => {
+	let attempts = 0;
+	const closed = Promise.withResolvers<void>();
+	const server = createServer((_request, response) => {
+		attempts++;
+		response.socket?.once("close", () => closed.resolve());
+		response.writeHead(403, { "Content-Type": "text/plain" });
+		response.write("refused");
+	});
+	await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+	try {
+		const address = server.address();
+		assert.ok(address && typeof address === "object");
+		const result = await Effect.runPromise(Effect.gen(function* () {
+			const transport = yield* LiveFeedTransport;
+			return yield* transport.requestJson(`http://127.0.0.1:${address.port}/refused`).pipe(Effect.match({ onSuccess: () => undefined, onFailure: (error) => error }));
+		}).pipe(Effect.provide(LiveFeedTransport.live)));
+		assert.equal(result?.status, 403);
+		assert.equal(attempts, 1);
+		await closed.promise;
+	} finally {
+		server.closeAllConnections();
+		await new Promise<void>((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
+	}
+});
+
+test("native JSON caller cancellation closes the stalled request", { timeout: 5000 }, async () => {
+	const started = Promise.withResolvers<void>();
+	const closed = Promise.withResolvers<void>();
+	const server = createServer((_request, response) => {
+		response.socket?.once("close", () => closed.resolve());
+		started.resolve();
+		response.writeHead(200, { "Content-Type": "application/json" });
+		response.write("{");
+	});
+	await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+	try {
+		const address = server.address();
+		assert.ok(address && typeof address === "object");
+		const controller = new AbortController();
+		const running = Effect.runPromise(Effect.gen(function* () {
+			const transport = yield* LiveFeedTransport;
+			return yield* transport.requestJson(`http://127.0.0.1:${address.port}/cancel`);
+		}).pipe(Effect.provide(LiveFeedTransport.live)), { signal: controller.signal });
+		await started.promise;
+		controller.abort();
+		await assert.rejects(running);
+		await closed.promise;
+	} finally {
+		server.closeAllConnections();
+		await new Promise<void>((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
+	}
+});
+
+test("native JSON and HEAD attempts time out stalled loopback requests", { timeout: 5000 }, async () => {
+	const jsonClosed = Promise.withResolvers<void>();
+	const headClosed = Promise.withResolvers<void>();
+	const server = createServer((request, response) => {
+		if (request.url === "/head") response.socket?.once("close", () => headClosed.resolve());
+		if (request.url === "/json") {
+			response.socket?.once("close", () => jsonClosed.resolve());
+			response.writeHead(200, { "Content-Type": "application/json" });
+			response.write("{");
+			return;
+		}
+		if (request.url === "/ok") {
+			response.writeHead(200, { "Content-Type": "application/json" });
+			response.end("{}");
+		}
+	});
+	await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+	try {
+		const address = server.address();
+		assert.ok(address && typeof address === "object");
+		const origin = `http://127.0.0.1:${address.port}`;
+		const layer = LiveFeedTransport.layer(Duration.millis(250));
+		const requestFailure = (effect: Effect.Effect<unknown, LiveFeedError, LiveFeedTransport>) => Effect.runPromise(
+			effect.pipe(Effect.match({ onSuccess: () => undefined, onFailure: (error) => error }), Effect.provide(layer)),
+		);
+		const json = await requestFailure(Effect.gen(function* () { return yield* (yield* LiveFeedTransport).requestJson(`${origin}/json`); }));
+		assert.equal(json?.kind, "timeout");
+		const head = await requestFailure(Effect.gen(function* () { return yield* (yield* LiveFeedTransport).head(`${origin}/head`); }));
+		assert.equal(head?.kind, "timeout");
+		await Promise.all([jsonClosed.promise, headClosed.promise]);
+		const usable = await requestFailure(Effect.gen(function* () { return yield* (yield* LiveFeedTransport).requestJson(`${origin}/ok`); }));
+		assert.equal(usable, undefined);
+	} finally {
+		server.closeAllConnections();
+		await new Promise<void>((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
+	}
 });
 
 test("VSCO service does not cache a failed site lookup", async () => {
