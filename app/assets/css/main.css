@@ -80,7 +80,7 @@ hr{height:8px;background:url("/ink/rule.svg") center/100% 100% no-repeat;border:
 .t-home{--tone:var(--blush);--lean:-1.45deg}.t-projects{--tone:var(--butter);--lean:-.65deg}
 .t-blog{--tone:var(--sea);--lean:1.55deg}.t-about{--tone:var(--lilac);--lean:-1.2deg}
 .t-photos{--tone:var(--blush);--lean:.65deg}.t-songs{--tone:var(--blue);--lean:-1.35deg}
-.t-contact{--tone:var(--butter);--lean:1.1deg}
+.t-cv{--tone:var(--blue);--lean:.95deg}.t-contact{--tone:var(--butter);--lean:1.1deg}
 .tab:after{content:"";position:absolute;inset:0;z-index:-1;background:var(--tone);mask:url("/ink/button-mask.svg") center/100% 100% no-repeat;-webkit-mask:url("/ink/button-mask.svg") center/100% 100% no-repeat;opacity:.9}
 .tab:nth-child(3n+2):after{mask-image:url("/ink/button2-mask.svg");-webkit-mask-image:url("/ink/button2-mask.svg")}
 .tab:nth-child(3n):after{mask-image:url("/ink/button3-mask.svg");-webkit-mask-image:url("/ink/button3-mask.svg")}
@@ -139,7 +139,7 @@ h1 em:after{bottom:-2px;height:5px}
 .newpost p{font-size:14px}
 .rail{padding-left:22px;border-left:1px dashed var(--dash)}
 .identity{position:relative;text-align:center}
-.identity:after{content:"";position:absolute;top:-6px;left:calc(50% + 45px);width:37px;height:36px;background:url("/ink/sparks.svg") center/contain no-repeat;filter:var(--draw);pointer-events:none}
+.face:before{content:"";position:absolute;top:-6px;left:calc(50% + 45px);width:37px;height:36px;background:url("/ink/sparks.svg") center/contain no-repeat;filter:var(--draw);pointer-events:none}
 .face{width:110px;height:110px;position:relative;border-radius:50%;margin:8px auto 17px;overflow:visible}
 .face:after{inset:-6px;background-image:url("/ink/ring.svg")}
 .who{font-size:13px;line-height:1.65}
@@ -382,7 +382,7 @@ html.dark .content-page article.tutorial pre{background:#201f2e!important;color:
  .status:after{right:-12px}
 }
 @media screen and (min-width:896px){
- :is(.homepage,.contact-rail) .identity:after{left:auto;right:calc(50% + 45px);transform:scaleX(-1)}
+ :is(.homepage,.contact-rail) .face:before{left:auto;right:calc(50% + 45px);transform:scaleX(-1)}
 }
 @media screen and (max-width:980px){
  .site{padding-inline:20px}
@@ -420,6 +420,7 @@ html.dark .content-page article.tutorial pre{background:#201f2e!important;color:
  .who b{white-space:normal}
  .who{font-size:12px}
  .face{width:82px;height:82px}
+ .face:before{width:26px;height:26px;left:calc(50% + 33px);top:-5px}
  .base{flex-wrap:wrap;gap:10px}
  .base .note{font-size:20px}
  .project{grid-template-columns:34px minmax(0,1fr) 87px}
@@ -457,7 +458,7 @@ html.dark .content-page article.tutorial pre{background:#201f2e!important;color:
  .not-found{margin:42px auto}
 }
 @media screen and (max-width:630px){
- .identity:after{display:none}
+ .face:before{display:none}
  .tagline{display:block;font-size:21px}
  .brand{width:50%;max-width:194px}
  .ribbon{flex-basis:100%;max-width:414px}

@@ -15,7 +15,9 @@ test("résumé, sidebar badge fallback, and unavailable photo frames", { skip: !
     await desktop.goto(`${baseUrl}/cv`, { waitUntil: "domcontentloaded" });
     await desktop.waitForFunction(() => (document.querySelector("#__nuxt") as HTMLElement & { __vue_app__?: { $nuxt?: { isHydrating: boolean } } } | null)?.__vue_app__?.$nuxt?.isHydrating === false, undefined, { timeout: 15_000 });
     await desktop.getByRole("heading", { name: "Gökay Mehmet Biz" }).waitFor();
-    assert.deepEqual(await desktop.locator('nav[aria-label="Main"] a').allTextContents(), ["Home", "Projects", "Blog", "About", "Photos", "Songs", "Contact"]);
+    assert.deepEqual(await desktop.locator('nav[aria-label="Main"] a').allTextContents(), ["Home", "Résumé", "Projects", "Blog", "About", "Photos", "Songs", "Contact"]);
+    assert.equal(await desktop.locator('.menu [aria-current="page"]').getAttribute("href"), "/cv");
+    assert.equal(await desktop.locator('.menu [download], .menu a[href$=".pdf"]').count(), 0);
     const pdfLink = desktop.locator('a[href="/Gokay-Biz-CV.pdf"]');
     assert.equal(await pdfLink.count(), 1);
     const downloadPromise = desktop.waitForEvent("download");

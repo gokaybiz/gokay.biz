@@ -37,7 +37,7 @@ Writing a post makes me check whether I really understand what I’ve just figur
 
 ## Elsewhere on this site
 
-- Read my [résumé](/cv) or [download the printable CV (PDF)](/Gokay-Biz-CV.pdf).
+- Read my [résumé](/cv).
 - Browse [the blog](/blog). You’re welcome to [reuse my posts with credit](#reuse).
 - Have a look at [my photos](/photos) or see [what I’ve been listening to](/songs).
 

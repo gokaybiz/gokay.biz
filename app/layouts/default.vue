@@ -8,6 +8,7 @@ const { theme } = useShellState();
 
 const navLinks: ReadonlyArray<NavLink> = [
     { title: "Home", to: "/", icon: "/ink/marks/home.svg" },
+    { title: "Résumé", to: "/cv", icon: "/ink/marks/cv.svg" },
     { title: "Projects", to: "/projects", icon: "/ink/marks/projects.svg" },
     { title: "Blog", to: "/blog", icon: "/ink/marks/blog.svg" },
     { title: "About", to: "/about", icon: "/ink/marks/about.svg" },

@@ -142,6 +142,40 @@ test("home tilts, stable scrollbar gutter, and cord hit target stay within respo
   }
 });
 
+test("About keeps the ring and right-hand accents on the portrait, not the name", { skip: !baseUrl, timeout: 30_000 }, async () => {
+  const browser = await chromium.launch({ ignoreDefaultArgs: ["--hide-scrollbars"] });
+  try {
+    const page = await browser.newPage({ reducedMotion: "reduce" });
+    await page.goto(`${baseUrl}/about`, { waitUntil: "domcontentloaded" });
+    await waitForHydration(page);
+    await page.evaluate(() => document.fonts.ready);
+    for (const width of [1320, 896, 895, 800, 720, 631, 630, 390, 320]) {
+      await page.setViewportSize({ width, height: 900 });
+      const avatar = await page.locator(".about-rail .face").evaluate((face) => {
+        const rect = face.getBoundingClientRect();
+        const photo = face.querySelector(".profile-avatar")!.getBoundingClientRect();
+        const name = document.querySelector(".about-rail .who b")!.getBoundingClientRect();
+        const sparks = getComputedStyle(face, "::before");
+        const left = rect.left + parseFloat(sparks.left);
+        return {
+          square: rect.width === rect.height && photo.width === rect.width && photo.height === rect.height,
+          visible: sparks.display !== "none" && sparks.backgroundImage.includes("sparks.svg"),
+          rightOfCenter: left > rect.left + rect.width / 2,
+          clearOfName: left + parseFloat(sparks.width) <= name.left
+            || rect.top + parseFloat(sparks.top) + parseFloat(sparks.height) <= name.top,
+        };
+      });
+      assert.ok(avatar.square, `${width}px portrait must fit its circular frame`);
+      assert.equal(avatar.visible, width > 630);
+      if (avatar.visible) assert.ok(avatar.rightOfCenter && avatar.clearOfName, `${width}px accents overlap the name`);
+    }
+    assert.equal(await page.locator('main a[href$=".pdf"]').count(), 0);
+    await page.locator('.menu a[href="/cv"]').press("Enter");
+    await page.waitForURL(`${baseUrl}/cv`);
+    await page.locator(".cv-document").waitFor();
+  } finally { await browser.close(); }
+});
+
 test("header ribbon keeps subtle separators and an accessible monochrome LinkedIn mark", { skip: !baseUrl, timeout: 30_000 }, async () => {
   const browser = await chromium.launch({ headless: true });
   try {

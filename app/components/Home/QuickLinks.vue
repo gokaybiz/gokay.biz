@@ -37,7 +37,7 @@ async function copyBadge() {
                 :key="link.title"
                 :to="link.to"
                 class="tab"
-                :class="`t-${link.title.toLowerCase()}`"
+                :class="`t-${link.to.slice(1) || 'home'}`"
                 :aria-current="route.path === link.to || (link.to === '/blog' && route.path.startsWith('/blog/')) ? 'page' : undefined"
             >
                 <img class="mark" :src="link.icon" alt="" aria-hidden="true" />
