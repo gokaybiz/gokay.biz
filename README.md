@@ -87,3 +87,5 @@ For the Netlify photos function, open **Cloud compute > Functions > photos > Log
 ```
 
 This diagnostic does not identify or fix the upstream cause. Local/Nitro photos handling remains silent.
+
+If a public photo is blocked in the browser, you can provide an owner-managed local original at `app/assets/photos/<date>.jpg`, where `<date>` is the numeric millisecond timestamp shown by `/api/photos`. The gallery also supports `.jpeg`, `.png`, `.webp`, and `.avif`. For example, a feed item dated `1700000000000` can use `app/assets/photos/1700000000000.jpg`. Only add public photos you are authorized to publish. Rebuild/redeploy the site after adding or replacing files so Vite can include them. A matching local copy is served as a same-origin build asset and does not require a separate image request to VSCO; unmatched items continue using their feed URL.

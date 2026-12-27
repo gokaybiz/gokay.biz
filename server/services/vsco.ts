@@ -1,7 +1,5 @@
 import { loadPhotos } from "./liveFeeds";
-
-export const resolveVscoUsername = (...candidates: Array<string | undefined | null>): string =>
-	candidates.map((candidate) => candidate?.trim()).find((candidate) => candidate) ?? "gokaybiz";
+export { resolveVscoUsername } from "../../app/lib/feeds/vsco-username";
 
 export interface VscoConfig {
 	readonly username: string;

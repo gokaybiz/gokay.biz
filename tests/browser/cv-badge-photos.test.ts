@@ -109,7 +109,7 @@ test("résumé, sidebar badge fallback, and unavailable photo frames", { skip: !
       { photo_url: "https://img.vsco.co/loaded.jpg", date: 1700000001000 },
     ] }));
     await photos.route("https://img.vsco.co/unavailable.jpg", (route) =>
-      route.fulfill({ status: 403, contentType: "text/html", body: "challenge" }));
+      route.fulfill({ status: 403, contentType: "text/html", headers: { "Cross-Origin-Resource-Policy": "same-origin" }, body: "challenge" }));
     await photos.route("https://img.vsco.co/loaded.jpg", (route) =>
       route.fulfill({ contentType: "image/png", body: png }));
     await photos.goto(`${baseUrl}/about`, { waitUntil: "domcontentloaded" });
@@ -118,6 +118,9 @@ test("résumé, sidebar badge fallback, and unavailable photo frames", { skip: !
     await photos.locator('.frame img[src="https://img.vsco.co/loaded.jpg"]').waitFor({ state: "attached" });
     await photos.locator(".photo-unavailable").waitFor();
     assert.equal(await photos.locator(".photo-unavailable").innerText(), "Image unavailable");
+    const vscoLink = photos.getByRole("link", { name: "View gallery on VSCO" });
+    assert.equal(await vscoLink.getAttribute("href"), "https://vsco.co/gokaybiz/gallery");
+    assert.equal(await vscoLink.getAttribute("rel"), "noopener noreferrer");
     const failed = photos.getByRole("button", { name: /Photo \d+ unavailable/ }).first();
     const loaded = photos.getByRole("button", { name: /Open photo/ }).first();
     await failed.waitFor({ state: "visible" });
