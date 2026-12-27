@@ -323,21 +323,23 @@ html.dark .content-page article.tutorial pre{background:#201f2e!important;color:
 .photography .row-title hr{flex:1;min-width:25px;height:8px;border:0;background:url("/ink/rule.svg") center/100% 100% no-repeat;filter:var(--draw)}
 .photography .exposures{flex:0 0 auto;color:var(--muted);font:12px var(--mono)}
 .album{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:24px 23px}
-.frame{position:relative;display:block;min-width:0;width:100%;padding:0;border:0;background:none;color:var(--ink);text-align:left;cursor:zoom-in}
+.frame{position:relative;display:block;min-width:0;width:100%;padding:0;border:0;background:none;color:var(--ink);text-align:left;text-decoration:none;cursor:zoom-in}
 .frame-image{position:relative;display:block;width:calc(100% - 10px);margin:5px;overflow:visible;aspect-ratio:3/2;background:var(--wash)}
 .frame-image:after{content:"";position:absolute;inset:-6px;background:url("/ink/edge.svg") center/100% 100% no-repeat;filter:var(--draw);pointer-events:none}
-.frame .photo{display:block;width:100%;height:100%;object-fit:cover;outline:1px solid var(--ink);outline-offset:-1px}
+.frame .photo{display:block;width:100%;height:100%;object-fit:cover;outline:0}
 .photo-hidden{opacity:0}
 .frame .photo-skeleton,.frame .photo-unavailable{position:absolute;inset:0;display:grid;place-items:center;width:100%;height:100%;border:1px dashed var(--dash);background:var(--wash);color:var(--muted);font:12px var(--mono)}
 .frame .photo-skeleton{animation:pulse 1.5s ease infinite}
 .frame .caption{display:flex;align-items:baseline;gap:8px;margin-top:11px;line-height:1.15}
 .photo-id{color:var(--red);font:12px var(--mono)}
-.title-photo{font:21px/1.2 var(--pen);overflow-wrap:anywhere}
+.title-photo{font:23px/1.2 var(--pen);overflow-wrap:anywhere}
 .frame:nth-child(3n+1){transform:rotate(-.9deg)}
 .frame:nth-child(3n+2){transform:rotate(.7deg)}
 .frame:nth-child(3n){transform:rotate(-.3deg)}
+.frame:nth-child(5n){transform:rotate(-.45deg)}
+.frame:nth-child(4n){transform:rotate(.8deg)}
 .frame:disabled{cursor:default}
-.frame:enabled:hover .photo,.frame:focus-visible .photo{outline:2.5px solid var(--red);outline-offset:1px}
+.frame:enabled:hover .photo,.frame:focus-visible .photo{outline:2.5px solid var(--coral);outline-offset:1px}
 .photo-modal-backdrop{position:fixed;inset:0;z-index:50;display:grid;place-items:center;padding:24px;background:rgb(18 18 18 / 93%)}
 .photo-modal{position:relative;max-width:96vw;max-height:94vh;padding:14px;border:1px solid var(--ink);background:var(--paper)}
 .photo-preview{display:block;max-width:calc(96vw - 28px);max-height:calc(94vh - 28px);object-fit:contain}
@@ -418,6 +420,8 @@ html.dark .content-page article.tutorial pre{background:#201f2e!important;color:
  .face:before{width:26px;height:26px;left:calc(50% + 33px);top:-5px}
  .base{flex-wrap:wrap;gap:10px}
  .base .note{font-size:20px}
+ .album{gap:17px}
+ .title-photo{font-size:20px}
  .project{grid-template-columns:34px minmax(0,1fr) 87px}
  .music .row-title h2{font-size:24px}
  .music .row-title .icon{width:26px;height:26px}
@@ -443,7 +447,7 @@ html.dark .content-page article.tutorial pre{background:#201f2e!important;color:
  .base{justify-content:center;padding:11px 0}
  .base .note{width:100%;order:-1;text-align:center;font-size:23px}
  .base .legal{align-items:center}
- .album{gap:14px 12px}
+ .album{gap:16px 13px}
  .music{grid-template-columns:1fr;gap:27px}
  .content-page article.prose{font-size:15px}
  .content-page article.prose h2{font-size:26px}
@@ -477,8 +481,8 @@ html.dark .content-page article.tutorial pre{background:#201f2e!important;color:
  .project-meta .category{font-size:18px}
  .project h2{font-size:25px}
  .filters{font-size:13px;gap:7px 15px;margin-left:4px}
- .album{grid-template-columns:repeat(2,minmax(0,1fr));gap:16px 13px}
- .title-photo{font-size:20px}
+ .album{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .frame .caption{margin-top:8px;gap:7px}
  .entry{gap:5px}
  .entry time{width:100%;margin-left:26px}
  .newpost p{margin-left:26px}
@@ -500,6 +504,9 @@ html.dark .content-page article.tutorial pre{background:#201f2e!important;color:
  .title h1,.posthead h1,.content-page .article-title{font-size:36px}
  .quick{font-size:13px;gap:8px}
  .rail h2{font-size:23px}
+ .album{gap:15px 11px}
+ .title-photo{font-size:18.5px}
+ .photo-id{font-size:11px}
 }
 @media screen and (max-width:384px){
  .site{padding-inline:11px}
@@ -518,6 +525,9 @@ html.dark .content-page article.tutorial pre{background:#201f2e!important;color:
  .quick{font-size:12px;gap:6px}
  .rail section{font-size:12px}
  .entry{font-size:14px}
+ .frame .caption{gap:4px}
+ .title-photo{font-size:17px}
+ .photo-id{font-size:10px}
 }
 @media screen and (max-width:350px){
  .tab:nth-child(n){font-size:16px}
@@ -531,6 +541,7 @@ html.dark .content-page article.tutorial pre{background:#201f2e!important;color:
  .ribbon .mark-github{display:none}
  .ribbon .mark{width:15px}
  .homepage .face{width:78px;height:78px}
+ .title-photo{font-size:16px}
 }
 
 /* Sidebar badge is a small reference link, separate from the seven-item menu. */

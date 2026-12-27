@@ -105,7 +105,7 @@ setPageSeo({
                     :aria-label="imageState(img.photo_url).tag === 'failed' ? `Photo ${index + 1} unavailable` : imageState(img.photo_url).tag === 'pending' ? `Photo ${index + 1} loading` : `Open photo ${index + 1} from ${formatImageDate(img.date)}`"
                     @click="openModal(img.photo_url)"
                 >
-                    <span class="frame-image image-container">
+                    <span class="frame-image">
                         <span v-if="imageState(img.photo_url).tag === 'pending'" class="photo-skeleton frame-loading" aria-hidden="true" />
                         <span v-else-if="imageState(img.photo_url).tag === 'failed'" class="photo-unavailable">Image unavailable</span>
                         <NuxtImg
@@ -160,7 +160,4 @@ setPageSeo({
   }
 }
 
-.image-container {
-  overflow: hidden;
-}
 </style>

@@ -124,6 +124,33 @@ test("résumé, sidebar badge fallback, and unavailable photo frames", { skip: !
     await loaded.waitFor({ state: "visible" });
     assert.equal(await failed.isDisabled(), true);
     assert.equal(await loaded.isDisabled(), false);
+    await photos.setViewportSize({ width: 390, height: 844 });
+    const frameStyles = await loaded.evaluate((frame) => {
+      const image = frame.querySelector(".frame-image")!;
+      const photo = frame.querySelector(".photo")!;
+      const edge = getComputedStyle(image, "::after");
+      const album = frame.parentElement!;
+      return {
+        overflow: getComputedStyle(image).overflow,
+        edgeImage: edge.backgroundImage,
+        edgeInset: edge.inset,
+        outlineStyle: getComputedStyle(photo).outlineStyle,
+        textDecoration: getComputedStyle(frame).textDecorationLine,
+        albumGap: getComputedStyle(album).gap,
+        captionGap: getComputedStyle(frame.querySelector(".caption")!).gap,
+        dateFontSize: getComputedStyle(frame.querySelector(".title-photo")!).fontSize,
+        numberFontSize: getComputedStyle(frame.querySelector(".photo-id")!).fontSize,
+      };
+    });
+    assert.equal(frameStyles.overflow, "visible");
+    assert.match(frameStyles.edgeImage, /edge\.svg/);
+    assert.equal(frameStyles.edgeInset, "-6px");
+    assert.equal(frameStyles.outlineStyle, "none");
+    assert.equal(frameStyles.textDecoration, "none");
+    assert.equal(frameStyles.albumGap, "15px 11px");
+    assert.equal(frameStyles.captionGap, "7px");
+    assert.equal(frameStyles.dateFontSize, "18.5px");
+    assert.equal(frameStyles.numberFontSize, "11px");
     await failed.click({ force: true });
     assert.equal(await photos.getByRole("dialog", { name: "Photo preview" }).count(), 0);
     await loaded.click();
