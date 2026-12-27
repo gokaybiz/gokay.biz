@@ -66,9 +66,9 @@ test("Selected Work remains unclipped and stable across every project at desktop
 });
 
 test("home tilts, stable scrollbar gutter, and cord hit target stay within responsive page bounds", { skip: !baseUrl, timeout: 60_000 }, async () => {
-  const browser = await chromium.launch({ headless: true });
+  const browser = await chromium.launch({ headless: true, ignoreDefaultArgs: ["--hide-scrollbars"] });
   try {
-    for (const viewport of [{ width: 320, height: 844 }, { width: 360, height: 844 }, { width: 390, height: 844 }, { width: 620, height: 900 }, { width: 1320, height: 900 }]) {
+    for (const viewport of [{ width: 320, height: 844 }, { width: 360, height: 844 }, { width: 390, height: 844 }, { width: 620, height: 900 }, { width: 900, height: 900 }, { width: 1320, height: 900 }]) {
       const page = await browser.newPage({ viewport });
       await page.goto(baseUrl!, { waitUntil: "domcontentloaded" });
       await waitForHydration(page);
@@ -113,6 +113,14 @@ test("home tilts, stable scrollbar gutter, and cord hit target stay within respo
         return { width: rect.width, height: rect.height, overlap: links.some((link) => link.left < rect.right && link.right > rect.left && link.top < rect.bottom && link.bottom > rect.top) };
       });
       assert.deepEqual(cord, { width: 44, height: 44, overlap: false });
+      const divider = await page.locator(".status").boundingBox();
+      const line = await page.locator(".cord-line").boundingBox();
+      assert.ok(divider && line && Math.abs(line.y - divider.y - divider.height) < 1, "cord starts at the status divider");
+      if (viewport.width >= 896) {
+        const face = await page.locator(".homepage .face").boundingBox();
+        const ring = await page.locator(".knob-drawing").boundingBox();
+        assert.ok(face && ring && ring.x - (face.x + face.width) >= 16, "leave room between the ring and avatar");
+      }
       const homeLeft = await page.locator(".site").evaluate((element) => element.getBoundingClientRect().left);
       await page.goto(`${baseUrl}/blog/netlify-functions`, { waitUntil: "domcontentloaded" });
       await waitForHydration(page);
@@ -121,6 +129,9 @@ test("home tilts, stable scrollbar gutter, and cord hit target stay within respo
         clientWidth: root.clientWidth, scrollWidth: root.scrollWidth, gutter: getComputedStyle(root).scrollbarGutter,
       }));
       assert.equal(longRoute.gutter, "stable");
+      const status = await page.locator(".status").boundingBox();
+      const string = await page.locator(".cord-line").boundingBox();
+      assert.ok(status && string && Math.abs(string.y - status.y - status.height) < 1, "cord follows wrapped breadcrumbs");
       assert.ok(longRoute.scrollWidth <= longRoute.clientWidth + 1, `${viewport.width}px article horizontal overflow`);
       const longLeft = await page.locator(".site").evaluate((element) => element.getBoundingClientRect().left);
       assert.ok(Math.abs(homeLeft - longLeft) <= 1, `${viewport.width}px route changed site lateral position`);

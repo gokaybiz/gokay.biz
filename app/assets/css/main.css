@@ -9,9 +9,9 @@
  --red:#af3e55;--link:#3f5198;--visited:#73558f;--dash:#9a96ab;--wash:#efedf8;
  --lilac:#e6dffa;--butter:#ffe7a9;--blush:#ffd9df;--sea:#cfede5;--blue:#d2e7fa;--coral:#d25965;--pencil:#60688f;--line-color:#2d2c3a;
  --hand:Ink,'Arial Narrow',sans-serif;--pen:Notes,cursive;--mono:Mono,monospace;--draw:none;
- --muted-ink:var(--muted);--sketch:var(--dash);--cord-hole:#24212e;
+ --muted-ink:var(--muted);--sketch:var(--dash);
 }
-html.dark{color-scheme:dark;--paper:#2a293c;--outer:#1c1e32;--bottom:#332a40;--dots:#d4cbf529;--ink:#f4eff9;--muted:#c8c2db;--red:#ffabbc;--link:#aecdfa;--visited:#d4b8ef;--dash:#8985a2;--wash:#38374c;--lilac:#4b4568;--butter:#68543f;--blush:#683f56;--sea:#345957;--blue:#394f6b;--coral:#ffb0bf;--pencil:#c4c0eb;--line-color:#e4dff2;--cord-hole:#151420;--draw:invert(1) hue-rotate(180deg) saturate(.62) brightness(1.05)}
+html.dark{color-scheme:dark;--paper:#2a293c;--outer:#1c1e32;--bottom:#332a40;--dots:#d4cbf529;--ink:#f4eff9;--muted:#c8c2db;--red:#ffabbc;--link:#aecdfa;--visited:#d4b8ef;--dash:#8985a2;--wash:#38374c;--lilac:#4b4568;--butter:#68543f;--blush:#683f56;--sea:#345957;--blue:#394f6b;--coral:#ffb0bf;--pencil:#c4c0eb;--line-color:#e4dff2;--draw:invert(1) hue-rotate(180deg) saturate(.62) brightness(1.05)}
 *{box-sizing:border-box}
 html{overflow-y:scroll;scroll-padding-top:20px;scroll-behavior:smooth;scrollbar-gutter:stable;scrollbar-color:var(--muted) var(--wash);scrollbar-width:auto}
 @supports selector(html::-webkit-scrollbar){
@@ -39,8 +39,8 @@ button{border:none;background:none;padding:0;font:inherit}
 .mark{display:inline-block;width:1.4em;height:1.4em;vertical-align:middle;flex-shrink:0}
 hr{height:8px;background:url("/ink/rule.svg") center/100% 100% no-repeat;border:none;filter:var(--draw)}
 .site{position:relative;margin:0 auto;width:min(100%,1040px);padding:16px 31px 13px;background:var(--paper);min-height:100vh;border-inline:1px solid var(--dash)}
-.theme-cord-track{position:absolute;z-index:20;top:100px;right:4px;width:44px;height:220px;pointer-events:none}
-@media (max-width:720px){.theme-cord-track{right:4px}}
+/* Leave top automatic so the cord starts at the status divider even when the header wraps. */
+.theme-cord-track{position:absolute;z-index:20;right:4px;width:44px;height:180px;pointer-events:none}
 .mast,.ribbon,.ribbon>*,.status,.crumb,.clock,.book,.base,.row-title,.quick,.pdf,.entry{display:flex;align-items:center}
 .mast{gap:20px;padding:0 6px 10px 0}
 .brand{display:block;width:247px;line-height:0;transform:rotate(-1deg)}
@@ -370,6 +370,12 @@ html.dark .content-page article.tutorial pre{background:#201f2e!important;color:
 .notification-title{color:var(--ink);font:16px/1.4 Ink,sans-serif;text-transform:capitalize}
 .notification-content{color:var(--ink);font:14px/1.6 Arial,"Segoe UI","Helvetica Neue",sans-serif}
 
+@media screen and (min-width:981px){
+ .status:after{right:-12px}
+}
+@media screen and (min-width:896px){
+ .identity:after{left:auto;right:calc(50% + 45px);transform:scaleX(-1)}
+}
 @media screen and (max-width:980px){
  .site{padding-inline:20px}
  .book,.homepage,.about-layout,.contact-layout,.music,.bloglayout{gap:20px}

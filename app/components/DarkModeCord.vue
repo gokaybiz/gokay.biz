@@ -24,7 +24,6 @@ onScopeDispose(() => {
 <template>
   <div class="theme-cord" aria-hidden="false">
     <span class="cord-line" aria-hidden="true" :class="{ pulled: isPulled }" />
-    <span class="cord-hole" aria-hidden="true" />
     <button
       class="cord-knob"
       type="button"
@@ -40,60 +39,30 @@ onScopeDispose(() => {
 
 <style scoped>
 .theme-cord {
+  --cord-length: 40px;
   position: sticky;
   top: 0;
   width: 44px;
-  height: 120px;
+  height: 80px;
   pointer-events: none;
+}
+@media (min-width: 896px) {
+  .theme-cord { --cord-length: 28px; }
 }
 .cord-line {
   position: absolute;
   top: 0;
   left: 21px;
   width: 2px;
-  height: 74px;
+  height: var(--cord-length);
   border-left: 2px dotted var(--muted);
   opacity: .8;
   transition: height 180ms ease-out;
 }
-.cord-line.pulled { height: 96px; }
-.cord-hole {
-  position: absolute;
-  z-index: 1;
-  top: -7px;
-  left: 10px;
-  width: 24px;
-  height: 20px;
-  background: linear-gradient(180deg, color-mix(in srgb, var(--paper), white 24%), color-mix(in srgb, var(--paper), var(--ink) 14%) 35%, var(--paper) 57%, color-mix(in srgb, var(--paper), var(--ink) 11%));
-  clip-path: polygon(5% 34%, 13% 13%, 27% 18%, 39% 5%, 53% 10%, 66% 4%, 78% 15%, 94% 19%, 89% 36%, 97% 51%, 88% 69%, 92% 84%, 75% 90%, 60% 83%, 49% 98%, 37% 86%, 22% 95%, 12% 79%, 3% 70%, 10% 51%);
-  filter: drop-shadow(0 1px 1px rgb(0 0 0 / 36%));
-  pointer-events: none;
-}
-.cord-hole::before {
-  content: "";
-  position: absolute;
-  inset: 5px 6px;
-  border: 1px solid color-mix(in srgb, var(--paper), white 44%);
-  background: radial-gradient(ellipse at 42% 34%, color-mix(in srgb, var(--cord-hole), white 13%), var(--cord-hole) 62%);
-  clip-path: polygon(8% 18%, 30% 3%, 48% 10%, 70% 3%, 92% 18%, 100% 52%, 90% 82%, 64% 91%, 48% 82%, 24% 100%, 6% 75%, 0 45%);
-  box-shadow: inset 0 1px 3px rgb(0 0 0 / 65%);
-  pointer-events: none;
-}
-.cord-hole::after {
-  content: "";
-  position: absolute;
-  z-index: 2;
-  top: 10px;
-  left: 11px;
-  width: 2px;
-  height: 8px;
-  border-left: 2px dotted var(--muted);
-  opacity: .9;
-  pointer-events: none;
-}
+.cord-line.pulled { height: calc(var(--cord-length) + 14px); }
 .cord-knob {
   position: absolute;
-  top: 56px;
+  top: calc(var(--cord-length) - 22px);
   left: 0;
   display: grid;
   width: 44px;
