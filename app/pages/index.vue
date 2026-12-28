@@ -138,7 +138,7 @@ const processedPosts = computed(() =>
     </div>
 
     <aside class="rail" aria-label="Profile and current activities">
-      <LazyHomeProfileCard />
+      <HomeProfileCard />
       <section class="now" aria-labelledby="currently-title">
         <h2 id="currently-title"><span>Currently</span></h2>
         <ul>

@@ -197,6 +197,9 @@ test("native avatar remains uncovered without JavaScript", { skip: !baseUrl, tim
     await page.waitForFunction(() => (document.querySelector(".profile-avatar img") as HTMLImageElement | null)?.naturalWidth === 120);
     assert.equal(await image.getAttribute("alt"), "Photo of Gökay");
     assert.equal(await image.evaluate((img: HTMLImageElement) => getComputedStyle(img).visibility), "visible");
+    const avatar = page.locator("[data-profile-avatar]");
+    assert.equal(await avatar.evaluate((item) => getComputedStyle(item).overflow), "hidden");
+    assert.equal(await image.evaluate((img) => getComputedStyle(img).position), "absolute");
     assert.equal(await page.locator(".curtains").evaluate((item) => getComputedStyle(item).display), "none");
   } finally { await browser.close(); }
 });
