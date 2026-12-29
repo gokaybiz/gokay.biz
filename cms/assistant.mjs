@@ -1,14 +1,23 @@
 import { describeEntry } from './assistant-fields.mjs';
+import { writingGuidance } from './config.mjs';
 import { createReviewer } from './assistant-review.mjs';
 import { attachment, buildPanel, button, element, renderSources } from './assistant-ui.mjs';
 
 const contextKey = entry => entry && JSON.stringify([entry.collection, entry.path, entry.slug, entry.newRecord]);
 const chatMarker = /^```changes[ \t]*\r?$/m;
 const localProviders = new Set(['ollama', 'local']);
-const suggestions = [
+// First four messages from Sveltia CMS (see SVELTIA-LICENSE.txt).
+// Optional trailing paths limit an entry prompt to fields the assistant can edit.
+const entryPrompts = [
+  ['Summarize', 'Summarize this entry.'],
+  ['Proofread', 'Proofread this entry.'],
+  ['Improve title', 'Suggest a better title for this entry.', 'title'],
+  ['SEO description', 'Write a short description of this entry for search engines.', 'description'],
+  ['SEO title & description', 'Propose a concise, accurate title and search description for this entry.', 'title', 'description'],
+  ['Suggest tags', 'Suggest relevant tags and a category. Prefer the existing choices and keep useful tags.', 'tags'],
+];
+const generalPrompts = [
   ['Improve writing', 'Tighten the writing and fix grammar while preserving my voice, facts, links and code.'],
-  ['SEO title & description', 'Propose a concise, accurate title and search description for this entry.'],
-  ['Suggest tags', 'Suggest relevant tags and a category. Prefer the existing choices and keep useful tags.'],
   ['Translate…', 'Translate the prose, preserving Markdown, links, code and names, into '],
   ['Describe image', 'Using the attached image, suggest concise alt text and a caption. Do not invent details.'],
 ];
@@ -106,7 +115,8 @@ export function registerAssistant(CMS, { scope, localPort, request, send }) {
       ? `Connects to 127.0.0.1:${provider === 'ollama' ? 11434 : localPort}. Start your model server first. Use a locally installed model to stay offline.`
       : `Sending shares the selected context with ${providerName()}. Use an API key from this provider.`;
     ui.modelName.textContent = `${providerName()} · ${ui.model.value.trim() || 'Choose a model'}`;
-    const shared = ui.share.checked ? 'Includes editable fields and unsaved changes.' : 'No entry fields shared.';
+    const shared = ui.share.checked ? 'Includes editable fields, unsaved changes and applicable repository instructions.'
+      : 'No entry fields shared. Only site and personal instructions apply.';
     ui.privacy.textContent = `${providerName()} receives messages, instructions and attachments. ${shared}`;
   }
   let discovery;
@@ -196,7 +206,17 @@ export function registerAssistant(CMS, { scope, localPort, request, send }) {
       else settings(false);
     }
   });
-  function scrollToEnd() { ui.thread.scrollTop = ui.thread.scrollHeight; }
+  function scrollToEnd() { ui.thread.scrollTop = ui.welcome.hidden ? ui.thread.scrollHeight : 0; }
+  function updatePrompts() {
+    const composing = !!ui.message.value.trim();
+    for (const shortcut of ui.prompts.children) shortcut.disabled = composing;
+  }
+  ui.message.oninput = updatePrompts;
+  function fillPrompt(prompt) {
+    if (!ui.message.value.trim()) ui.message.value = prompt;
+    updatePrompts();
+    ui.message.focus();
+  }
   function putMessage(chat, role, content) {
     const node = element('div', null, `message ${role}`);
     const body = element('div', content, 'body');
@@ -214,6 +234,9 @@ export function registerAssistant(CMS, { scope, localPort, request, send }) {
   function switchChat() {
     const draft = current();
     if (!draft) return;
+    const rules = writingGuidance(ui.share.checked ? draft : undefined);
+    ui.guidance.hidden = !rules.length;
+    ui.rules.replaceChildren(...rules.map(rule => element('p', rule)));
     const id = chatID();
     if (!chats.has(id)) {
       const saved = ui.remember.checked && draft.path && !draft.newRecord ? load(`chat:${draft.path}:${id}`, []) : [];
@@ -228,10 +251,14 @@ export function registerAssistant(CMS, { scope, localPort, request, send }) {
     ui.messages.replaceChildren(thread.node);
     ui.welcome.hidden = !!thread.node.childElementCount;
     ui.prompts.replaceChildren();
-    for (const [label, prompt] of suggestions) {
-      if (label === 'Suggest tags' && !draft.fields.some(f => f.name === 'tags')) continue;
-      ui.prompts.append(button(label, () => { ui.message.value = prompt; ui.message.focus(); }));
+    const fields = ui.share.checked ? describeEntry(draft).fields : [];
+    const prompts = fields.length ? [...entryPrompts, ...generalPrompts] : generalPrompts;
+    for (const [label, prompt, ...required] of prompts) {
+      if (required.every(path => fields.some(field => field.path === path))) {
+        ui.prompts.append(button(label, () => fillPrompt(prompt)));
+      }
     }
+    updatePrompts();
     notify();
     scrollToEnd();
   }
@@ -362,7 +389,8 @@ export function registerAssistant(CMS, { scope, localPort, request, send }) {
       notify(input.search ? 'Searching the web…' : 'Waiting for the model…');
       if (shared) {
         const choices = draft.fields.some(field => field.widget === 'shared-choice') ? await request('choices') : {};
-        input.entry = describeEntry(draft, choices);
+        // The local adapter selects file guidance by path but omits the path from the model prompt.
+        input.entry = { ...describeEntry(draft, choices), path: draft.path };
         if (input.entry.omitted) answer.node.append(element('p', `${input.entry.omitted} long or excess field(s) excluded.`));
       }
       signal.throwIfAborted();
@@ -448,8 +476,7 @@ export function registerAssistant(CMS, { scope, localPort, request, send }) {
       && field.widget !== 'choice-list',
     onClick({ field }) {
       show(true);
-      if (!ui.message.value) ui.message.value = `Suggest an improvement to ${field.label} (${field.name}): `;
-      ui.message.focus();
+      fillPrompt(`Suggest an improvement to ${field.label} (${field.name}): `);
     },
   });
   return {

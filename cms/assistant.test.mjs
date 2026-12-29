@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import { readFile, writeFile } from 'node:fs/promises';
 import { chromium } from 'playwright';
 import { parseEntry } from './entries.mjs';
+import { writingGuidance } from './config.mjs';
 import { completion, event, fixture, save } from './test-helpers.mjs';
 
 const post = '#/collections/posts/entries/netlify-functions';
@@ -24,8 +25,9 @@ async function open(t, url, path = post) {
   const text = name => page.getByRole('textbox', { name, exact: true });
   const card = field => page.getByRole('region', { name: `Review ${field}`, exact: true });
   const send = async prompt => {
-    await text('Message').fill(prompt);
-    await text('Message').press('Enter');
+    const message = page.getByRole('complementary', { name: 'AI Assistant' }).getByRole('textbox', { name: 'Message' });
+    await message.fill(prompt);
+    await message.press('Enter');
   };
   await page.goto(url + path);
   await button('AI Assistant').click();
@@ -121,6 +123,43 @@ test('AI reviews the live draft, protects concurrent edits, supports undo and sa
   await text('Title').waitFor();
   await page.waitForFunction(() => window.CMS.editor.getCurrentEntry()?.collection === 'projects');
   assert.equal(await page.getByText('Suggest changes', { exact: true }).count(), 0);
+});
+
+test('repository instructions follow the open file and sharing mode in Settings and at the model', { timeout: 45000 }, async t => {
+  const prompts = [];
+  const { url } = await fixture(t, { fetchImpl: async (_, options) => {
+    prompts.push(JSON.parse(options.body).messages[0].content);
+    return new Response(completion(`Received ${prompts.length}`));
+  } });
+  const { page, button, text, send } = await open(t, url, '#/collections/pages/entries/cv');
+  const check = async draft => {
+    const rules = writingGuidance(draft);
+    await button('Settings').click();
+    const guidance = page.locator('#checkout-assistant #guidance');
+    if (rules.length) {
+      await guidance.locator('summary').click();
+      assert.deepEqual(await guidance.locator('p').allTextContents(), rules);
+      await guidance.locator('summary').click();
+    } else assert.equal(await guidance.isVisible(), false);
+    await text('Writing instructions').fill('Keep my spelling');
+    await button('Back to chat').click();
+    const n = prompts.length + 1;
+    await send('What would you improve?');
+    await page.getByText(`Received ${n}`, { exact: true }).waitFor();
+    const system = prompts.at(-1);
+    assert.ok(system.includes([...rules, 'Writing preferences: Keep my spelling'].join('\n')));
+    assert.doesNotMatch(system, /content\/pages\/(?:cv|about)\.md/);
+  };
+  await check({ collection: 'pages', path: 'content/pages/cv.md' });
+  await page.getByLabel('This entry', { exact: true }).uncheck();
+  await check();
+  assert.ok(prompts.at(-1).includes('No entry is shared.'));
+  assert.doesNotMatch(prompts.at(-1), /Collection instructions:|File instructions:/);
+  await page.getByLabel('This entry', { exact: true }).check();
+  await page.goto(url + '#/collections/pages/entries/about');
+  await page.waitForFunction(() => window.CMS.editor.getCurrentEntry()?.path === 'content/pages/about.md');
+  if (await button('AI Assistant').isVisible()) await button('AI Assistant').click();
+  await check({ collection: 'pages', path: 'content/pages/about.md' });
 });
 
 test('AI cancellation, entry switches, failures and disabled sharing never apply partial suggestions', { timeout: 60000 }, async t => {
@@ -219,6 +258,42 @@ test('opt-in research, files, follow-ups and tab-only credentials stay scoped to
   page.once('dialog', dialog => dialog.accept());
   await button('Erase saved chats').click();
   assert.equal(await page.evaluate(() => Object.keys(localStorage).some(k => k.startsWith('decap-assistant:') && k.includes(':chat:'))), false);
+});
+
+test('starter prompts respect sharing and unsent text, and send only on request', { timeout: 45000 }, async t => {
+  const calls = [];
+  const { url } = await fixture(t, { fetchImpl: async (_, options) => {
+    calls.push(JSON.parse(options.body));
+    return new Response(completion('A brief summary.'));
+  } });
+  const { page, button, text } = await open(t, url);
+  const message = text('Message');
+  await page.setViewportSize({ width: 320, height: 650 });
+  assert.equal(await page.locator('#checkout-assistant #thread').evaluate(el => el.scrollTop), 0);
+  await message.fill('My unfinished question');
+  assert.equal(await button('Summarize').isDisabled(), true);
+  await page.getByLabel('This entry', { exact: true }).uncheck();
+  assert.equal(await button('Summarize').count(), 0);
+  assert.equal(await button('Improve writing').isDisabled(), true);
+  await page.getByLabel('This entry', { exact: true }).check();
+  assert.equal(await message.inputValue(), 'My unfinished question');
+  for (const [label, expected] of [
+    ['Proofread', 'Proofread this entry.'],
+    ['Improve title', 'Suggest a better title for this entry.'],
+    ['SEO description', 'Write a short description of this entry for search engines.'],
+    ['Summarize', 'Summarize this entry.'],
+  ]) {
+    await message.fill('');
+    await button(label).click();
+    assert.equal(await message.inputValue(), expected);
+    assert.equal(await button('Suggest tags').isDisabled(), true);
+  }
+  assert.equal(calls.length, 0);
+  await button('Send').click();
+  await page.getByText('A brief summary.', { exact: true }).waitFor();
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].messages.at(-1).content, 'Summarize this entry.');
+  assert.equal(await button('Apply').count(), 0);
 });
 
 test('local discovery, field prompts and recoverable failures never trigger unsolicited model requests', { timeout: 60000 }, async t => {

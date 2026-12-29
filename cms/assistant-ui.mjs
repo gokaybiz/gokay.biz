@@ -49,7 +49,11 @@ export function buildPanel() {
         <p id="endpoint"></p>
         <label id="keyGroup">Provider API key<input id="key" type="password" autocomplete="off" spellcheck="false"></label>
         <label>Writing instructions<textarea id="instructions" rows="4" maxlength="3000" placeholder="Audience, tone, style or terminology…"></textarea></label>
-        <p>Included with every message. Don't put secrets here.</p>
+        <p>Saved in this browser and added to the repository instructions with every message. Don't put secrets here.</p>
+        <details id="guidance">
+          <summary>Repository instructions</summary>
+          <div id="rules"></div>
+        </details>
         <label class="check"><input type="checkbox" id="remember"> Remember chats on this device</label>
         <p>For saved entries only. Recent text and source links stay in this browser, not in Git. Attachments are sent once and never stored here.</p>
         <label>Firecrawl key for optional web search<input id="searchKey" type="password" autocomplete="off" spellcheck="false"></label>

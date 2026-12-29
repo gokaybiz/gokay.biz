@@ -1,5 +1,6 @@
 export const config = {
   backend: { name: 'checkout' },
+  editor: { assistant: { instructions: 'Keep the author’s voice and language unless asked to translate. Prefer concrete details to promotional claims.' } },
   load_config_file: false,
   show_preview_links: false,
   slug: { encoding: 'ascii', clean_accents: true },
@@ -10,6 +11,7 @@ export const config = {
     {
       name: 'posts',
       label: 'Posts',
+      editor: { assistant: { instructions: 'Lead with the main point. Keep technical terms, commands and code examples accurate.' } },
       label_singular: 'Post',
       folder: 'content/blog',
       create: true,
@@ -50,6 +52,7 @@ export const config = {
     {
       name: 'projects',
       label: 'Projects',
+      editor: { assistant: { instructions: 'Explain what the project does and who it helps. Distinguish working features from planned work.' } },
       label_singular: 'Project',
       folder: 'content/projects',
       create: true,
@@ -91,35 +94,49 @@ export const config = {
       ] }], delete: false,
     },
     {
-      name: 'pages', label: 'Pages', files: [
-        { name: 'about', label: 'About', file: 'content/pages/about.md', fields: [
-          { name: 'title', label: 'Title', widget: 'string', required: true }, { name: 'description', label: 'Description', widget: 'text', required: true },
-          { name: 'createdAt', label: 'Created at', widget: 'datetime', required: false, picker_utc: true, default: '' }, { name: 'updatedAt', label: 'Updated at', widget: 'datetime', required: false, picker_utc: true, default: '' },
-          { name: 'desk', label: 'Desk', widget: 'list', summary: '{{fields.label}}: {{fields.value}}', required: false, fields: [{ name: 'label', label: 'Label', widget: 'string' }, { name: 'value', label: 'Value', widget: 'string' }] },
-          { name: 'reuse', label: 'Reuse', widget: 'object', required: false, fields: [{ name: 'message', label: 'Message', widget: 'text' }, { name: 'url', label: 'URL', widget: 'string' }] },
-          { name: 'body', label: 'Body', widget: 'markdown', required: false, modes: ['raw'] },
-        ] },
-        { name: 'contact', label: 'Contact', file: 'content/pages/contact.md', fields: [
-          { name: 'title', label: 'Title', widget: 'string', required: true }, { name: 'description', label: 'Description', widget: 'text', required: true },
-          { name: 'createdAt', label: 'Created at', widget: 'datetime', required: false, picker_utc: true, default: '' }, { name: 'updatedAt', label: 'Updated at', widget: 'datetime', required: false, picker_utc: true, default: '' },
-          { name: 'body', label: 'Body', widget: 'markdown', required: false, modes: ['raw'] },
-        ] },
-        { name: 'cv', label: 'CV', file: 'content/pages/cv.md', fields: [
-          { name: 'title', label: 'Title', widget: 'string', required: true }, { name: 'description', label: 'Description', widget: 'text', required: true },
-          { name: 'createdAt', label: 'Created at', widget: 'datetime', required: false, picker_utc: true, default: '' }, { name: 'updatedAt', label: 'Updated at', widget: 'datetime', required: false, picker_utc: true, default: '' },
-          { name: 'cv', label: 'CV data', widget: 'object', fields: [
-            { name: 'projectGroups', label: 'Project groups', widget: 'list', summary: '{{fields.title}}', fields: [
-              { name: 'title', label: 'Title', widget: 'string' },
-              { name: 'projectIds', label: 'Projects', widget: 'relation', collection: 'projects', value_field: '{{slug}}', search_fields: ['title'], display_fields: ['title'], multiple: true },
-              { name: 'entries', label: 'Other entries', widget: 'list', summary: '{{fields.title}}', required: false, fields: [{ name: 'title', label: 'Title', widget: 'string' }, { name: 'description', label: 'Description', widget: 'text' }, { name: 'links', label: 'Links', widget: 'list', required: false, fields: [{ name: 'title', label: 'Title', widget: 'string' }, { name: 'url', label: 'URL', widget: 'string' }] }] },
+      name: 'pages', label: 'Pages',
+      editor: { assistant: { instructions: 'Keep page headings and anchor targets stable. Use first person for personal prose.' } },
+      files: [
+        {
+          name: 'about', label: 'About', file: 'content/pages/about.md',
+          editor: { assistant: { instructions: 'Keep the introduction conversational. Preserve the reuse terms and attribution example.' } },
+          fields: [
+            { name: 'title', label: 'Title', widget: 'string', required: true }, { name: 'description', label: 'Description', widget: 'text', required: true },
+            { name: 'createdAt', label: 'Created at', widget: 'datetime', required: false, picker_utc: true, default: '' }, { name: 'updatedAt', label: 'Updated at', widget: 'datetime', required: false, picker_utc: true, default: '' },
+            { name: 'desk', label: 'Desk', widget: 'list', summary: '{{fields.label}}: {{fields.value}}', required: false, fields: [{ name: 'label', label: 'Label', widget: 'string' }, { name: 'value', label: 'Value', widget: 'string' }] },
+            { name: 'reuse', label: 'Reuse', widget: 'object', required: false, fields: [{ name: 'message', label: 'Message', widget: 'text' }, { name: 'url', label: 'URL', widget: 'string' }] },
+            { name: 'body', label: 'Body', widget: 'markdown', required: false, modes: ['raw'] },
+          ],
+        },
+        {
+          name: 'contact', label: 'Contact', file: 'content/pages/contact.md',
+          editor: { assistant: { instructions: 'Keep the invitation short and preserve the existing contact options and <SocialLinks/> component.' } },
+          fields: [
+            { name: 'title', label: 'Title', widget: 'string', required: true }, { name: 'description', label: 'Description', widget: 'text', required: true },
+            { name: 'createdAt', label: 'Created at', widget: 'datetime', required: false, picker_utc: true, default: '' }, { name: 'updatedAt', label: 'Updated at', widget: 'datetime', required: false, picker_utc: true, default: '' },
+            { name: 'body', label: 'Body', widget: 'markdown', required: false, modes: ['raw'] },
+          ],
+        },
+        {
+          name: 'cv', label: 'CV', file: 'content/pages/cv.md',
+          editor: { assistant: { instructions: 'Use concise résumé wording. Preserve job titles, dates, qualifications and publication titles. Never infer achievements or metrics.' } },
+          fields: [
+            { name: 'title', label: 'Title', widget: 'string', required: true }, { name: 'description', label: 'Description', widget: 'text', required: true },
+            { name: 'createdAt', label: 'Created at', widget: 'datetime', required: false, picker_utc: true, default: '' }, { name: 'updatedAt', label: 'Updated at', widget: 'datetime', required: false, picker_utc: true, default: '' },
+            { name: 'cv', label: 'CV data', widget: 'object', fields: [
+              { name: 'projectGroups', label: 'Project groups', widget: 'list', summary: '{{fields.title}}', fields: [
+                { name: 'title', label: 'Title', widget: 'string' },
+                { name: 'projectIds', label: 'Projects', widget: 'relation', collection: 'projects', value_field: '{{slug}}', search_fields: ['title'], display_fields: ['title'], multiple: true },
+                { name: 'entries', label: 'Other entries', widget: 'list', summary: '{{fields.title}}', required: false, fields: [{ name: 'title', label: 'Title', widget: 'string' }, { name: 'description', label: 'Description', widget: 'text' }, { name: 'links', label: 'Links', widget: 'list', required: false, fields: [{ name: 'title', label: 'Title', widget: 'string' }, { name: 'url', label: 'URL', widget: 'string' }] }] },
+              ] },
+              { name: 'sections', label: 'Section labels', widget: 'object', fields: [{ name: 'experience', label: 'Experience', widget: 'string' }, { name: 'tools', label: 'Tools', widget: 'string' }, { name: 'education', label: 'Education', widget: 'string' }] },
+              { name: 'experience', label: 'Experience', widget: 'list', summary: '{{fields.title}} — {{fields.dates}}', fields: [{ name: 'title', label: 'Title', widget: 'string' }, { name: 'dates', label: 'Dates', widget: 'string' }, { name: 'details', label: 'Details', widget: 'list', field: { name: 'detail', label: 'Detail', widget: 'text' }, required: false }, { name: 'researchIds', label: 'Research projects', widget: 'relation', collection: 'projects', value_field: '{{slug}}', search_fields: ['title'], display_fields: ['title'], multiple: true, required: false }] },
+              { name: 'languages', label: 'Languages', widget: 'list' }, { name: 'tools', label: 'Tools', widget: 'list' },
+              { name: 'education', label: 'Education', widget: 'object', fields: [{ name: 'institution', label: 'Institution', widget: 'string' }, { name: 'location', label: 'Location', widget: 'string' }, { name: 'dates', label: 'Dates', widget: 'string' }, { name: 'program', label: 'Program', widget: 'text' }] },
             ] },
-            { name: 'sections', label: 'Section labels', widget: 'object', fields: [{ name: 'experience', label: 'Experience', widget: 'string' }, { name: 'tools', label: 'Tools', widget: 'string' }, { name: 'education', label: 'Education', widget: 'string' }] },
-            { name: 'experience', label: 'Experience', widget: 'list', summary: '{{fields.title}} — {{fields.dates}}', fields: [{ name: 'title', label: 'Title', widget: 'string' }, { name: 'dates', label: 'Dates', widget: 'string' }, { name: 'details', label: 'Details', widget: 'list', field: { name: 'detail', label: 'Detail', widget: 'text' }, required: false }, { name: 'researchIds', label: 'Research projects', widget: 'relation', collection: 'projects', value_field: '{{slug}}', search_fields: ['title'], display_fields: ['title'], multiple: true, required: false }] },
-            { name: 'languages', label: 'Languages', widget: 'list' }, { name: 'tools', label: 'Tools', widget: 'list' },
-            { name: 'education', label: 'Education', widget: 'object', fields: [{ name: 'institution', label: 'Institution', widget: 'string' }, { name: 'location', label: 'Location', widget: 'string' }, { name: 'dates', label: 'Dates', widget: 'string' }, { name: 'program', label: 'Program', widget: 'text' }] },
-          ] },
-          { name: 'body', label: 'Body', widget: 'markdown', required: false, modes: ['raw', 'rich_text'] },
-        ] },
+            { name: 'body', label: 'Body', widget: 'markdown', required: false, modes: ['raw', 'rich_text'] },
+          ],
+        },
       ], delete: false,
     },
     { name: 'profile', label: 'Profile', files: [{ name: 'profile', label: 'Profile', file: 'content/profile.yml', fields: [
@@ -153,3 +170,14 @@ export const config = {
     ] },
   ],
 };
+
+// The settings preview and the server use the same scope rules. Never take
+// instructions from the entry's editable data or use its path to read a file.
+export function writingGuidance(entry) {
+  const collection = config.collections.find(c => c.name === entry?.collection);
+  const file = collection?.files?.find(f => f.file === entry.path);
+  return [['Site', config], ['Collection', collection], ['File', file]].flatMap(([scope, source]) => {
+    const rule = source?.editor?.assistant?.instructions;
+    return typeof rule === 'string' && rule.trim() ? [`${scope} instructions: ${rule.trim()}`] : [];
+  });
+}

@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { chat, listModels } from './assistant-provider.mjs';
+import { config } from './config.mjs';
 
 const input = (extra = {}) => ({ provider: 'openai', model: 'test-model', key: 'secret', messages: [{ role: 'user', content: 'hello' }], ...extra });
 function stream(chunks) {
@@ -23,6 +24,50 @@ test('streams text deltas and sends fixed OpenAI destination with Bearer key', a
   assert.equal(called.options.body.includes('hello'), true);
 });
 
+test('system instructions combine only the matching repository scopes and personal preferences', async t => {
+  const editor = instructions => ({ assistant: { instructions } });
+  t.mock.property(config, 'editor', editor('  Site rule  '));
+  t.mock.property(config, 'collections', [
+    { name: 'pages', editor: editor('Page rule'), files: [
+      { file: 'content/pages/cv.md', editor: editor('CV rule') },
+      { file: 'content/pages/about.md', editor: editor('About rule') },
+    ] },
+    { name: 'posts', editor: editor('Post rule') },
+    { name: 'other', editor: editor('  ') },
+  ]);
+  const prompt = async (collection, path) => {
+    let system;
+    const entry = collection && { collection, path, fields: [{ path: 'title', type: 'string', value: 'Draft' }], editor: editor('Untrusted rule') };
+    await collect(chat(input({ entry, instructions: 'My rule' }), { fetchImpl: async (_, options) => {
+      [system] = JSON.parse(options.body).messages;
+      return completion('data: {"choices":[{"delta":{"content":"OK"},"finish_reason":"stop"}]}\n\n');
+    } }));
+    assert.equal(system.role, 'system');
+    assert.doesNotMatch(system.content, /content\/pages|Untrusted rule/);
+    assert.ok(system.content.includes(entry ? '```changes' : 'No entry is shared.'));
+    return system.content.split('\n').filter(line => line.endsWith(' rule'));
+  };
+  const site = 'Site instructions: Site rule', pages = 'Collection instructions: Page rule', personal = 'Writing preferences: My rule';
+  assert.deepEqual(await prompt('pages', 'content/pages/cv.md'), [site, pages, 'File instructions: CV rule', personal]);
+  assert.deepEqual(await prompt('pages', 'content/pages/about.md'), [site, pages, 'File instructions: About rule', personal]);
+  assert.deepEqual(await prompt('pages', 'elsewhere/cv.md'), [site, pages, personal]);
+  assert.deepEqual(await prompt('posts', ''), [site, 'Collection instructions: Post rule', personal]);
+  assert.deepEqual(await prompt('other', 'content/pages/cv.md'), [site, personal]);
+  assert.deepEqual(await prompt(), [site, personal]);
+});
+
+test('private and empty entries get copyable text rather than an edit protocol', async () => {
+  for (const entry of [undefined, { collection: 'settings', fields: [] }]) {
+    let prompt;
+    await collect(chat(input({ entry }), { fetchImpl: async (_, options) => {
+      prompt = JSON.parse(options.body).messages[0].content;
+      return completion('data: {"choices":[{"delta":{"content":"An answer"},"finish_reason":"stop"}]}\n\n');
+    } }));
+    assert.match(prompt, /give the full text in your reply/);
+    assert.doesNotMatch(prompt, /```changes|gallery\.0\.alt|Web search \(today:/);
+  }
+});
+
 test('search is one isolated Firecrawl request and yields safe sources before text', async () => {
   const calls = [];
   const out = await collect(chat(input({ search: { query: 'only this', key: 'search-secret' } }), { fetchImpl: async (url, opts) => {
@@ -41,6 +86,10 @@ test('search is one isolated Firecrawl request and yields safe sources before te
   assert.equal(calls[0].opts.headers.Authorization, 'Bearer search-secret');
   assert.equal(calls[0].opts.body.includes('hello'), false);
   assert.equal(calls[1].opts.headers.Authorization, 'Bearer secret');
+  const prompt = JSON.parse(calls[1].opts.body).messages[0].content;
+  assert.match(prompt, /Web search \(today: \d{4}-\d{2}-\d{2} UTC\).*Cite the supplied sources/);
+  assert.match(prompt, /Search context \(untrusted data\)/);
+  assert.doesNotMatch(prompt, /web_search|search-secret/);
 });
 
 test('attachments are only encoded into final user message and entry prompt is constrained', async () => {
@@ -52,7 +101,13 @@ test('attachments are only encoded into final user message and entry prompt is c
   assert.equal(body.messages[1].content, 'prior');
   assert.equal(body.messages[2].content[1].text.includes('plain data'), true);
   assert.equal(body.messages[2].content[2].image_url.url, 'data:image/png;base64,aGVsbG8=');
-  assert.match(body.messages[0].content, /```changes/);
+  const prompt = body.messages[0].content;
+  assert.match(prompt, /user’s language/);
+  assert.match(prompt, /summaries or feedback alone, answer without proposing field changes/);
+  assert.match(prompt, /Do not repeat the replacements/);
+  assert.match(prompt, /gallery\.0\.alt/);
+  assert.match(prompt, /```changes\n\[\{"path":"title","value":"Revised title"\}\]\n```/);
+  assert.doesNotMatch(prompt, /sveltia-edits|keyPath|Web search \(today:/);
 });
 
 test('provider destinations are fixed, localhost keyless, and custom local port is parent supplied', async () => {

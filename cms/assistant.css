@@ -42,6 +42,9 @@ header { padding: 12px 14px; border-bottom: 1px solid var(--edge) }
 #options { padding: 16px 18px }
 #options label { margin-top: 14px }
 #options p, #research p { margin-top: 5px }
+#guidance { margin-top: 10px; font-size: 13px }
+#guidance summary { cursor: pointer; font-weight: 600 }
+#rules p { white-space: pre-wrap }
 #options .row { margin: 15px 0; justify-content: flex-start }
 #options #discovery { margin: 8px 0; flex-wrap: nowrap }
 #found { margin: 0 }

@@ -48,6 +48,18 @@ Open an entry and choose **AI Assistant**, or **Ask AI** beside a field. No mode
 2. In **Settings**, choose **Ollama** (port 11434) or **Local OpenAI-compatible** (for example LM Studio on port 1234). Click **List local models** and select one, or type the exact **Model ID**. For a different local port, restart with e.g. `CMS_AI_LOCAL_PORT=8080 pnpm cms`. Local requests go to `127.0.0.1`; the server must support streaming at `/v1/chat/completions`. Model listing uses `/v1/models` and is optional.
 3. **Cloud instead:** select OpenAI, Anthropic, Google Gemini, OpenRouter, Mistral or DeepSeek, then enter that provider's model ID and API key. These use OpenAI-compatible endpoints; not every model supports this protocol, image input or streaming. Cloud requests may cost money. There is no automatic cloud fallback.
 
+### Writing instructions
+
+In an empty chat with **This entry** on, try **Summarize**, **Proofread**, **Improve title** or **SEO description**. Shortcuts fill the message box without sending anything. Edit the wording first if you like. Clear the message to choose another shortcut. Title and description prompts appear only for eligible fields.
+
+The default assistant guidance and these four messages are adapted from Sveltia CMS 5.27.1 ([system prompt](https://github.com/sveltia/sveltia-cms/blob/df6a0d77052067970532ea57a4086338cf94705f/src/lib/services/contents/editor/assistant/context.js), [English messages](https://github.com/sveltia/sveltia-cms/blob/df6a0d77052067970532ea57a4086338cf94705f/src/lib/locales/en-US.yaml#L2688-L2692), [MIT license](./SVELTIA-LICENSE.txt)). The site and collection guidance below is specific to this repository.
+
+Open **AI Assistant → Settings → Repository instructions** to see the guidance for the current entry. The assistant combines site, collection and file instructions, in that order, then adds your personal **Writing instructions** from this browser. For example, the résumé gets the site guidance, the Pages guidance and the CV rules. New posts get the Posts guidance before they have a filename.
+
+Edit `editor.assistant.instructions` in [config.mjs](./config.mjs) on the root config, a collection or an individual entry in its `files` list. Use a string; omit it or leave it blank to skip that level. Restart `pnpm cms` and reload the editor after changing the file. The rules are stored in Git, not in public page content. Don’t include secrets.
+
+With **This entry** off, only site and personal instructions go to the model. Collection and file guidance stays out of that conversation. Instructions don't grant the model permission to apply or save changes.
+
 ### Draft, review and save
 
 - Set optional **Writing instructions** for your tone or audience. Choose **Back to chat**, use a shortcut or type a request such as “Shorten the description and suggest tags. Keep the title and code unchanged.” Enter sends; Shift+Enter inserts a newline. **Stop** keeps the partial text on screen but creates no review cards.
