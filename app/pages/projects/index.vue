@@ -4,6 +4,7 @@ import type { ProjectsCollectionItem } from "@nuxt/content";
 import type { ProjectCategory, ProjectLink, ProjectStatus } from "@/../content.config.ts";
 import { useSeo, useAsyncData } from "#imports";
 import { useContentData } from "~/composables/useContentData";
+import { useFragmentTarget } from "~/composables/useFragmentTarget";
 import { projectSlug } from "~/lib/content/project-slug";
 import { computed, ref, watch } from "vue";
 interface ProjectWithComputedData
@@ -105,6 +106,7 @@ watch(() => route.hash, (hash) => {
   selectedCategory.value = "all";
   selectedStatus.value = "all";
 });
+useFragmentTarget(".projects-page .project");
 const categories: readonly ProjectCategory[] = ["Tools", "Research", "Web"];
 const categoryFilters = computed(() => [
   { category: "all" as const, count: projectsWithFormattedData.value.length },

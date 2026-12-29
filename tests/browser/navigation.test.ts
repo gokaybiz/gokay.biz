@@ -127,6 +127,71 @@ test("shared status row aligns fresh article navigation, with hash and history p
   }
 });
 
+test("hydrated fragments match direct visits without overriding history positions", { skip: !baseUrl, timeout: 60_000 }, async () => {
+  const browser = await chromium.launch({ headless: true });
+  try {
+    const page = await browser.newPage({ viewport: { width: 390, height: 540 }, reducedMotion: "reduce" });
+    const problems: string[] = [];
+    let documents = 0;
+    page.on("pageerror", error => problems.push(error.message));
+    page.on("console", message => { if (/hydration.*mismatch/i.test(message.text())) problems.push(message.text()); });
+    page.on("request", request => { if (request.resourceType() === "document") documents++; });
+    await page.route("**/*", route => new URL(route.request().url()).origin === new URL(baseUrl!).origin ? route.continue() : route.abort());
+
+    const headingColor = (hash: string) => page.locator(hash + " h2").evaluate(el => getComputedStyle(el).color);
+    const direct = new Map<string, string>();
+    for (const path of ["/projects#swedish", "/about#reuse"]) {
+      await page.goto(baseUrl + path);
+      await waitForHydration(page);
+      const hash = new URL(page.url()).hash;
+      assert.ok(await page.locator(hash).evaluate(el => el.matches(":target")));
+      const color = await headingColor(hash);
+      assert.notEqual(color, await page.locator(hash).evaluate(el => getComputedStyle(el).color));
+      direct.set(hash, color);
+    }
+    await page.goto(baseUrl!);
+    await waitForHydration(page);
+    const initialDocuments = documents;
+    const clickAnchor = async (path: string) => {
+      await page.locator(`a[href="${path}"]`).first().click();
+      await page.waitForURL(new URL(path, baseUrl!).href);
+      const hash = new URL(page.url()).hash;
+      await page.waitForFunction(hash => {
+        const target = document.querySelector(hash);
+        if (!target) return false;
+        const top = target.getBoundingClientRect().top;
+        const remaining = document.documentElement.scrollHeight - innerHeight - scrollY;
+        return Math.abs(top - 20) < 3 || (remaining < 3 && top >= 20 && top < innerHeight);
+      }, hash);
+      assert.equal(await headingColor(hash), direct.get(hash), hash + " should use the direct visit's ink");
+    };
+    await clickAnchor("/projects#swedish");
+    await page.evaluate(() => {
+      scrollTo({ top: 800, behavior: "instant" });
+      // Keep Playwright from scrolling the footer into view before the click.
+      document.querySelector<HTMLAnchorElement>('footer a[href="/about#reuse"]')!.click();
+    });
+    await page.waitForURL(new URL("/about#reuse", baseUrl!).href);
+    await page.waitForFunction(() => document.querySelector("#reuse")?.getBoundingClientRect().bottom! <= innerHeight);
+    assert.equal(await headingColor("#reuse"), direct.get("#reuse"));
+    await page.evaluate(() => scrollTo({ top: 670, behavior: "instant" }));
+    await page.goBack();
+    await page.locator("#swedish").waitFor();
+    assert.equal(await headingColor("#swedish"), direct.get("#swedish"));
+    await page.waitForFunction(() => Math.abs(scrollY - 800) < 3);
+    await page.goForward();
+    await page.locator("#reuse").waitFor();
+    await page.waitForFunction(() => Math.abs(scrollY - 670) < 3);
+    await page.locator('main a[href="#what-do-i-do"]').first().click();
+    await page.waitForURL(new URL("/about#what-do-i-do", baseUrl!).href);
+    await clickAnchor("/about#reuse");
+    assert.equal(documents, initialDocuments, "client clicks and history must not reload the document");
+    assert.deepEqual(problems, []);
+  } finally {
+    await browser.close();
+  }
+});
+
 test("footer Top returns to the site root with smooth motion", { skip: !baseUrl, timeout: 30_000 }, async () => {
   const browser = await chromium.launch({ headless: true });
   try {

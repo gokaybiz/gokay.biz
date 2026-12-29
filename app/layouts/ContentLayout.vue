@@ -8,6 +8,7 @@ import type {
 import { useDayjs, useReadingTime, useSeo } from "#imports";
 import { type PropType, computed, watchEffect } from "vue";
 import { useRoute } from "#imports";
+import { useFragmentTarget } from "~/composables/useFragmentTarget";
 
 // --- Types ---
 type PostOrPageItem = PostsCollectionItem | PagesCollectionItem;
@@ -111,6 +112,7 @@ const readingTime = useReadingTime();
 const route = useRoute();
 const isArticlePage = computed(() => "tags" in props.page);
 const isAboutPage = computed(() => route.path === "/about");
+useFragmentTarget(".about-page .story h2, .about-page .reuse");
 const isContactPage = computed(() => route.path === "/contact");
 const cv = computed(() => "cv" in props.page ? props.page.cv : undefined);
 const deskItems = computed(() => ("desk" in props.page ? props.page.desk ?? [] : []));
