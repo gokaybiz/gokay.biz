@@ -1,0 +1,470 @@
+import { describeEntry } from './assistant-fields.mjs';
+import { createReviewer } from './assistant-review.mjs';
+import { attachment, buildPanel, button, element, renderSources } from './assistant-ui.mjs';
+
+const contextKey = entry => entry && JSON.stringify([entry.collection, entry.path, entry.slug, entry.newRecord]);
+const chatMarker = /^```changes[ \t]*\r?$/m;
+const localProviders = new Set(['ollama', 'local']);
+const suggestions = [
+  ['Improve writing', 'Tighten the writing and fix grammar while preserving my voice, facts, links and code.'],
+  ['SEO title & description', 'Propose a concise, accurate title and search description for this entry.'],
+  ['Suggest tags', 'Suggest relevant tags and a category. Prefer the existing choices and keep useful tags.'],
+  ['Translate…', 'Translate the prose, preserving Markdown, links, code and names, into '],
+  ['Describe image', 'Using the attached image, suggest concise alt text and a caption. Do not invent details.'],
+];
+
+// A successful HTTP status alone doesn't mean the model finished. Only a
+// terminal done record allows the caller to turn output into editable cards.
+async function readStream(response, receive) {
+  if (!response.ok) throw new Error((await response.json()).error || 'Assistant unavailable.');
+  let pending = '';
+  for await (const chunk of response.body.pipeThrough(new TextDecoderStream())) {
+    pending += chunk;
+    const lines = pending.split('\n');
+    pending = lines.pop();
+    for (const line of lines) {
+      const event = JSON.parse(line);
+      if (event.error) throw new Error(event.error);
+      if (event.done) return;
+      receive(event);
+    }
+  }
+  throw new Error('The reply was interrupted. No changes proposed.');
+}
+
+function parseReply(raw) {
+  const marker = chatMarker.exec(raw);
+  if (!marker) return { text: raw.trim() };
+  const text = raw.slice(0, marker.index).trim();
+  const block = raw.slice(marker.index + marker[0].length).trim();
+  if (!block.endsWith('```')) throw new Error('Incomplete edit suggestions. Ask for a new proposal.');
+  try {
+    const patches = JSON.parse(block.slice(0, -3));
+    if (Array.isArray(patches)) return { text: text || 'Here are my suggested changes.', patches };
+  } catch { /* Do not interpret invalid JSON, HTML or instructions as edits. */ }
+  throw new Error('Could not read the proposed edits. Ask for a smaller set of changes.');
+}
+
+function recent(messages) {
+  let size = 0;
+  const result = [];
+  for (const item of messages.slice(-30).reverse()) {
+    if ((size += item.content.length) > 64000) break;
+    result.unshift(item);
+  }
+  return result;
+}
+
+export function registerAssistant(CMS, { scope, localPort, request, send }) {
+  const ui = buildPanel();
+  const { editor } = CMS;
+  const prefix = `decap-assistant:${scope}:`;
+  const chats = new Map();
+  let identity, thread, running, savingEntry, preparing = false, saving = false;
+  let files = [];
+  const notify = (text = '', error = false) => {
+    if (ui.status.textContent !== text) ui.status.textContent = text;
+    ui.status.toggleAttribute('data-error', error);
+  };
+  const current = () => {
+    const draft = editor.getCurrentEntry();
+    return draft && contextKey(draft) === identity ? draft : null;
+  };
+  const reviewer = createReviewer({ editor, current, notify });
+
+  function load(name, fallback) {
+    try { return JSON.parse(localStorage.getItem(prefix + name)) ?? fallback; }
+    catch { return fallback; }
+  }
+  function store(name, value) {
+    try {
+      if (value === null) localStorage.removeItem(prefix + name);
+      else localStorage.setItem(prefix + name, JSON.stringify(value));
+    } catch { notify('Browser storage is unavailable or full. This chat may not be retained.', true); }
+  }
+  const prefs = load('preferences', {});
+  ui.provider.value = prefs.provider ?? 'ollama';
+  if (!ui.provider.value) ui.provider.value = 'ollama';
+  ui.instructions.value = prefs.instructions ?? '';
+  ui.remember.checked = prefs.remember === true;
+  ui.share.checked = prefs.share !== false;
+  const models = new Map(Object.entries(prefs.models ?? {}));
+  const providerName = () => ui.provider.selectedOptions[0].textContent;
+  function preferences() {
+    models.set(ui.provider.value, ui.model.value.trim());
+    store('preferences', { provider: ui.provider.value, models: Object.fromEntries(models),
+      instructions: ui.instructions.value, remember: ui.remember.checked, share: ui.share.checked });
+    describeDestination();
+  }
+  function describeDestination() {
+    const provider = ui.provider.value;
+    const local = localProviders.has(provider);
+    ui.keyGroup.hidden = provider === 'ollama';
+    ui.key.placeholder = local ? 'Optional' : 'Required to send';
+    ui.model.placeholder = provider === 'ollama' ? 'Name from ollama ls' : 'Enter an exact model ID';
+    ui.endpoint.textContent = local
+      ? `Connects to 127.0.0.1:${provider === 'ollama' ? 11434 : localPort}. Start your model server first. Use a locally installed model to stay offline.`
+      : `Sending shares the selected context with ${providerName()}. Use an API key from this provider.`;
+    ui.modelName.textContent = `${providerName()} · ${ui.model.value.trim() || 'Choose a model'}`;
+    const shared = ui.share.checked ? 'Includes editable fields and unsaved changes.' : 'No entry fields shared.';
+    ui.privacy.textContent = `${providerName()} receives messages, instructions and attachments. ${shared}`;
+  }
+  let discovery;
+  ui.find.onclick = async () => {
+    const controller = new AbortController();
+    discovery = controller;
+    ui.find.disabled = true;
+    ui.found.hidden = true;
+    notify('Looking for local models…');
+    try {
+      const response = await send({ operation: 'models', provider: ui.provider.value, key: ui.key.value.trim() }, controller.signal);
+      await readStream(response, ({ models }) => {
+        if (controller.signal.aborted) return;
+        ui.found.replaceChildren(new Option('Choose a model…', ''), ...models.map(name => new Option(name, name)));
+        ui.found.hidden = !models.length;
+        notify(models.length ? '' : 'No models found. Install or load a model first.');
+      });
+    } catch (error) {
+      if (!controller.signal.aborted) notify(error.message, true);
+    } finally { ui.find.disabled = false; }
+  };
+  ui.found.onchange = () => {
+    if (!ui.found.value) return;
+    ui.model.value = ui.found.value;
+    preferences();
+  };
+  function selectProvider() {
+    // Never carry a credential over to a different destination.
+    discovery?.abort();
+    ui.discovery.hidden = !localProviders.has(ui.provider.value);
+    ui.found.hidden = true;
+    ui.key.value = '';
+    ui.model.value = models.get(ui.provider.value) ?? '';
+    describeDestination();
+  }
+  selectProvider();
+  ui.provider.onchange = () => {
+    selectProvider();
+    clearExtras();
+    preferences();
+    switchChat();
+  };
+  ui.model.onchange = ui.instructions.onchange = preferences;
+  ui.share.onchange = () => { preferences(); switchChat(); };
+  ui.web.onchange = () => { ui.research.hidden = !ui.web.checked; };
+  ui.remember.onchange = () => {
+    preferences();
+    if (ui.remember.checked) remember(thread);
+    else notify('New messages will not be stored. Use Erase saved chats to delete existing history.');
+  };
+  ui.forget.onclick = () => { ui.key.value = ui.searchKey.value = ''; notify('Keys cleared from this tab.'); };
+  ui.erase.onclick = () => {
+    if (!window.confirm('Delete all saved assistant conversations for this checkout? This will not change your entries.')) return;
+    for (const key of Object.keys(localStorage)) if (key.startsWith(prefix + 'chat:')) localStorage.removeItem(key);
+    ui.remember.checked = false;
+    preferences();
+    notify('Deleted saved conversations. Open chats remain in this tab until you leave the entry.');
+  };
+
+  function settings(visible) {
+    ui.options.hidden = !visible;
+    ui.chat.hidden = visible;
+    ui.settings.setAttribute('aria-expanded', String(visible));
+    ui.settings.textContent = visible ? 'Chat' : 'Settings';
+    if (!visible) { discovery?.abort(); preferences(); }
+    (visible ? ui.model : ui.message).focus();
+  }
+  function show(visible) {
+    ui.open.hidden = visible;
+    ui.open.setAttribute('aria-expanded', String(visible));
+    ui.panel.hidden = !visible;
+    if (visible) {
+      if (!thread) switchChat();
+      settings(false);
+      scrollToEnd();
+    } else { discovery?.abort(); ui.open.focus(); }
+  }
+  ui.open.onclick = () => show(true);
+  ui.close.onclick = () => show(false);
+  ui.settings.onclick = () => settings(ui.options.hidden);
+  ui.modelName.onclick = () => settings(true);
+  ui.done.onclick = () => settings(false);
+  ui.root.addEventListener('keydown', event => {
+    event.stopPropagation();
+    if (event.key === 'Escape') {
+      if (ui.options.hidden) show(false);
+      else settings(false);
+    }
+  });
+  function scrollToEnd() { ui.thread.scrollTop = ui.thread.scrollHeight; }
+  function putMessage(chat, role, content) {
+    const node = element('div', null, `message ${role}`);
+    const body = element('div', content, 'body');
+    node.append(element('strong', role === 'user' ? 'You' : 'Assistant'), body);
+    chat.node.append(node);
+    ui.welcome.hidden = true;
+    return { node, body };
+  }
+  function chatID() { return `${ui.provider.value}:${ui.share.checked ? 'draft' : 'private'}`; }
+  function remember(chat, path = current()?.path) {
+    if (!ui.remember.checked || !path || !chat) return;
+    const history = chat.messages.map(({ role, content, sources }) => ({ role, content, sources }));
+    store(`chat:${path}:${chat.id}`, history);
+  }
+  function switchChat() {
+    const draft = current();
+    if (!draft) return;
+    const id = chatID();
+    if (!chats.has(id)) {
+      const saved = ui.remember.checked && draft.path && !draft.newRecord ? load(`chat:${draft.path}:${id}`, []) : [];
+      const messages = Array.isArray(saved) ? saved.slice(-30)
+        .filter(m => ['user', 'assistant'].includes(m?.role) && typeof m.content === 'string')
+        .map(({ role, content, sources }) => ({ role, content, sources })) : [];
+      const chat = { id, messages, node: element('div') };
+      for (const message of messages) renderSources(putMessage(chat, message.role, message.content).node, message.sources);
+      chats.set(id, chat);
+    }
+    thread = chats.get(id);
+    ui.messages.replaceChildren(thread.node);
+    ui.welcome.hidden = !!thread.node.childElementCount;
+    ui.prompts.replaceChildren();
+    for (const [label, prompt] of suggestions) {
+      if (label === 'Suggest tags' && !draft.fields.some(f => f.name === 'tags')) continue;
+      ui.prompts.append(button(label, () => { ui.message.value = prompt; ui.message.focus(); }));
+    }
+    notify();
+    scrollToEnd();
+  }
+  ui.clear.onclick = () => {
+    if (!thread || !window.confirm('Clear this chat and its review cards? Your form values will not change.')) return;
+    const path = current()?.path;
+    if (path) store(`chat:${path}:${thread.id}`, null);
+    reviewer.forget(thread.node);
+    chats.delete(thread.id);
+    clearExtras();
+    ui.message.value = '';
+    switchChat();
+  };
+
+  function renderFiles() {
+    ui.attachments.replaceChildren();
+    files.forEach((file, i) => {
+      const chip = button(`${file.name} ×`, () => { files.splice(i, 1); renderFiles(); });
+      chip.setAttribute('aria-label', `Remove attachment ${file.name}`);
+      ui.attachments.append(chip);
+    });
+  }
+  function clearExtras() {
+    files = [];
+    renderFiles();
+    ui.web.checked = false;
+    ui.research.hidden = true;
+    ui.query.value = '';
+  }
+  function busy() {
+    const locked = !!running || preparing;
+    for (const item of [ui.attach, ui.picture, ui.share, ui.web, ui.query, ui.settings, ui.modelName, ui.clear, ui.send]) item.disabled = locked;
+    ui.send.disabled ||= saving;
+    ui.stop.hidden = !running;
+    ui.send.hidden = !!running;
+  }
+  async function attach(getFiles) {
+    if (running || preparing) return;
+    const target = thread;
+    preparing = true;
+    busy();
+    try {
+      const selected = await getFiles();
+      if (files.length + selected.length > 10) throw new Error('Attach at most ten files.');
+      const incoming = [];
+      for (const file of selected) incoming.push(await attachment(file));
+      if (thread !== target) return;
+      const next = [...files, ...incoming];
+      if (JSON.stringify(next).length > 13 * 1024 * 1024) throw new Error('Attachments too large. Remove a file and try again.');
+      files = next;
+      renderFiles();
+      notify('Only this message will include the attached files.');
+    } catch (error) { if (thread === target) notify(error.message, true); }
+    finally { preparing = false; busy(); }
+  }
+  ui.attach.onclick = () => ui.picker.click();
+  ui.picker.onchange = () => {
+    const selected = [...ui.picker.files];
+    ui.picker.value = '';
+    if (selected.length) void attach(() => selected);
+  };
+  ui.picture.onclick = () => attach(async () => {
+    const path = picturePath(current());
+    if (!path) throw new Error('Choose a saved local image first.');
+    const { data } = await request('read', { path: `public${path}` });
+    const type = 'image/' + path.split('.').pop().toLowerCase().replace(/^jpg$/, 'jpeg');
+    return [new File([Uint8Array.fromBase64(data)], path.split('/').pop(), { type })];
+  });
+  ui.panel.ondragover = event => event.preventDefault();
+  ui.panel.ondrop = event => {
+    event.preventDefault();
+    const selected = [...event.dataTransfer.files];
+    if (ui.options.hidden && selected.length) void attach(() => selected);
+  };
+  ui.message.onpaste = event => {
+    const selected = [...event.clipboardData.files];
+    if (selected.length) { event.preventDefault(); void attach(() => selected); }
+  };
+  function picturePath(draft) {
+    const path = draft?.data?.thumbnail || draft?.data?.image;
+    return typeof path === 'string' && /^\/(?:uploads\/)?[\w./-]+\.(?:png|jpe?g|gif|webp|avif)$/i.test(path) ? path : null;
+  }
+
+  async function submit() {
+    const draft = current(), prompt = ui.message.value.trim();
+    if (!draft || !thread || running || saving || preparing || !prompt) return;
+    const provider = ui.provider.value, model = ui.model.value.trim();
+    if (!model || (!localProviders.has(provider) && !ui.key.value.trim())) {
+      settings(true);
+      (model ? ui.key : ui.model).focus();
+      return notify('Choose a model ID and provide the key if required. Nothing sent.', true);
+    }
+    if (ui.web.checked && !ui.searchKey.value.trim()) {
+      settings(true);
+      ui.searchKey.focus();
+      return notify('Enter a Firecrawl key or turn off web search. Nothing sent.', true);
+    }
+    if (ui.web.checked && !ui.query.value.trim()) {
+      ui.query.focus();
+      return notify('Enter the exact query to share with Firecrawl.', true);
+    }
+    const controller = new AbortController();
+    running = controller;
+    const { signal } = controller;
+    const chat = thread;
+    const shared = ui.share.checked;
+    const user = { role: 'user', content: prompt };
+    // Keep eligible proposals in this conversation for follow-ups like
+    // “make that title shorter”, but never restore them from browser storage.
+    const history = chat.messages.map(({ role, content, proposal }) => ({ role, content: proposal || content }));
+    const input = {
+      provider, model, key: ui.key.value.trim(), instructions: ui.instructions.value.trim(),
+      messages: recent([...history, user]), attachments: files,
+    };
+    if (ui.web.checked) input.search = { query: ui.query.value.trim(), key: ui.searchKey.value.trim() };
+    const question = putMessage(chat, 'user', prompt);
+    if (files.length) question.node.append(element('p', files.map(f => f.name).join(' · ')));
+    if (input.search) question.node.append(element('p', `Search: ${input.search.query}`));
+    // Stop, a failed request, or a switch to a cloud model must not silently
+    // resubmit files or repeat a paid search on the next message.
+    clearExtras();
+    const answer = putMessage(chat, 'assistant', '');
+    ui.message.value = '';
+    busy();
+    scrollToEnd();
+    let raw = '', sources;
+    try {
+      notify(input.search ? 'Searching the web…' : 'Waiting for the model…');
+      if (shared) {
+        const choices = draft.fields.some(field => field.widget === 'shared-choice') ? await request('choices') : {};
+        input.entry = describeEntry(draft, choices);
+        if (input.entry.omitted) answer.node.append(element('p', `${input.entry.omitted} long or excess field(s) excluded.`));
+      }
+      signal.throwIfAborted();
+      const response = await send(input, signal);
+      await readStream(response, event => {
+        signal.throwIfAborted();
+        if (event.sources) {
+          sources = event.sources;
+          renderSources(answer.node, sources);
+          notify('Waiting for the model…');
+        }
+        if (event.text) {
+          const nearBottom = ui.thread.scrollHeight - ui.thread.scrollTop - ui.thread.clientHeight < 60;
+          raw += event.text;
+          const marker = raw.search(chatMarker);
+          answer.body.textContent = marker < 0 ? raw : raw.slice(0, marker).trimEnd();
+          notify(marker < 0 ? 'Writing…' : 'Preparing suggestions…');
+          if (nearBottom) scrollToEnd();
+        }
+      });
+      signal.throwIfAborted();
+      if (thread !== chat || !current()) return;
+      if (!raw.trim()) throw new Error('No text returned. Check the model and try again.');
+      const reply = parseReply(raw);
+      answer.body.textContent = reply.text;
+      notify();
+      const message = { role: 'assistant', content: reply.text, sources };
+      if (shared && reply.patches) {
+        const edits = reviewer.review(answer.node, input.entry, draft, reply.patches);
+        if (edits?.length) message.proposal = reply.text + '\nProposed edits: ' + JSON.stringify(edits);
+      } else if (reply.patches) notify('No changes available: This entry was off.');
+      chat.messages = recent([...chat.messages, user, message]);
+      remember(chat);
+      answer.node.scrollIntoView({ block: 'nearest' });
+    } catch (error) {
+      if (thread !== chat || running !== controller) return;
+      const message = signal.aborted ? 'Stopped. No edits proposed.' : error.message;
+      answer.node.append(element('p', message, 'warn'));
+      notify(message, true);
+      if (!ui.message.value) ui.message.value = prompt;
+    } finally {
+      if (running === controller) { running = null; busy(); }
+    }
+  }
+  ui.message.onkeydown = event => {
+    if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) { event.preventDefault(); void submit(); }
+  };
+  ui.send.onclick = submit;
+  ui.stop.onclick = () => running?.abort();
+
+  function reset() {
+    running?.abort();
+    discovery?.abort();
+    running = null;
+    savingEntry = null;
+    reviewer.clear();
+    chats.clear();
+    thread = null;
+    clearExtras();
+    ui.messages.replaceChildren();
+    ui.message.value = '';
+    busy();
+  }
+  function changed(draft) {
+    const key = contextKey(draft);
+    if (key !== identity) {
+      identity = key;
+      reset();
+      ui.host.hidden = !draft;
+      if (!draft) show(false);
+      else if (!ui.panel.hidden) switchChat();
+    }
+    if (!draft) return;
+    ui.entry.textContent = draft.data.title || draft.data.name || draft.slug || `New ${draft.collectionLabel}`;
+    ui.picture.hidden = !picturePath(draft);
+    ui.picture.textContent = draft.collection === 'media' ? 'Attach image' : 'Attach thumbnail';
+    reviewer.refresh(draft);
+  }
+  editor.onEditorChange(changed);
+  CMS.registerFieldAction({
+    id: 'ai-assist', label: 'Ask AI', title: 'Ask the assistant about this field',
+    isAvailable: ({ field }) => ['title', 'description', 'body', 'tags', 'thumbnailAlt', 'alt', 'summary'].includes(field.name)
+      && field.widget !== 'choice-list',
+    onClick({ field }) {
+      show(true);
+      if (!ui.message.value) ui.message.value = `Suggest an improvement to ${field.label} (${field.name}): `;
+      ui.message.focus();
+    },
+  });
+  return {
+    additions: reviewer.additions,
+    setSaving(value) {
+      saving = value;
+      savingEntry = value ? identity : null;
+      reviewer.setSaving(value);
+      busy();
+    },
+    saved(path) {
+      if (!savingEntry || savingEntry !== identity) return;
+      running?.abort();
+      reviewer.clear();
+      if (current()?.newRecord) for (const chat of chats.values()) remember(chat, path);
+    },
+  };
+}
