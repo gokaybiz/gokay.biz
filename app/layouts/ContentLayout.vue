@@ -204,8 +204,10 @@ watchEffect(() => {
                 </p>
             </div>
             <div v-if="isArticlePage" class="postmeta">
-                <time :datetime="props.page.createdAt">{{ articleDate }}</time>
-                <i aria-hidden="true">/</i>
+                <time v-if="'writtenAt' in props.page && props.page.writtenAt" :datetime="props.page.writtenAt">Written {{ dayjs(props.page.writtenAt).format("DD MMM YYYY") }}</time>
+                <time v-if="articleDate" :datetime="props.page.createdAt">{{ articleDate }}</time>
+                <time v-if="props.page.updatedAt" :datetime="props.page.updatedAt">Updated {{ dayjs(props.page.updatedAt).format("DD MMM YYYY") }}</time>
+                <i v-if="articleDate && estimatedReadingTime" aria-hidden="true">/</i>
                 <span v-if="estimatedReadingTime">{{ estimatedReadingTime }} read</span>
                 <i v-if="estimatedReadingTime && processedPageData.tags.length" aria-hidden="true">/</i>
                 <span v-if="processedPageData.tags.length" class="tags">{{ formattedTags }}</span>

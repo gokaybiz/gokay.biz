@@ -107,14 +107,19 @@ watch(() => route.hash, (hash) => {
   selectedStatus.value = "all";
 });
 useFragmentTarget(".projects-page .project");
-const categories: readonly ProjectCategory[] = ["Tools", "Research", "Web"];
-const categoryFilters = computed(() => [
-  { category: "all" as const, count: projectsWithFormattedData.value.length },
-  ...categories.map((category) => ({
-    category,
-    count: projectsWithFormattedData.value.filter((project) => project.category === category).length,
-  })),
-]);
+const categoryOrder = ["Tools", "Research", "Web"];
+const categoryFilters = computed(() => {
+  const discovered = [...new Set(projectsWithFormattedData.value.map((project) => project.category))];
+  const categories = [...categoryOrder.filter((category) => discovered.includes(category)),
+    ...discovered.filter((category) => !categoryOrder.includes(category)).sort((a, b) => a.localeCompare(b))];
+  return [
+    { category: "all" as const, count: projectsWithFormattedData.value.length },
+    ...categories.map((category) => ({
+      category: category as ProjectCategory,
+      count: projectsWithFormattedData.value.filter((project) => project.category === category).length,
+    })),
+  ];
+});
 const statusFilters = computed(() => {
   const allProjects = projectsWithFormattedData.value;
   const statuses: readonly ProjectStatus[] = ["active", "maintained", "completed"];

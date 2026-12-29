@@ -1,4 +1,5 @@
 import { defineContentConfig, defineCollection } from "@nuxt/content";
+import { publicationIndex } from "./config/publication";
 import { z } from "zod";
 import dayjs from "dayjs";
 import utc from "dayjs/plugin/utc";
@@ -25,10 +26,10 @@ const nowISOString = (): string => createTimestamp();
 
 // Keep ISO timestamps as validated text: Content's JSON Schema date-time mapping
 // normalizes them into SQLite's second-precision datetime representation.
-const utcTimestamp = z.iso.datetime();
+const utcTimestamp = z.iso.datetime({ offset: true });
 const isoDateTimeSchema = z.string().refine(
   (value) => utcTimestamp.safeParse(value).success,
-  "Expected an ISO 8601 UTC timestamp",
+  "Expected an ISO 8601 timestamp with timezone",
 );
 
 // Immutable default values
@@ -39,22 +40,34 @@ export const defaultValues = {
   featured: false,
 } as const;
 
+const publicationSchema = z.enum(["draft", "published"]).optional();
+const httpsUrlSchema = z.string().url().refine((value) => value.startsWith("https://"), "Expected an HTTPS URL");
+const imagePathSchema = z.string().min(1).refine((value) => /^\/(?!\/)/.test(value) || value.startsWith("https://"), "Expected a local image path");
+
 export const PostSchema = z.object({
   title: z.string().min(1, "Title must not be empty"),
   description: z.string().min(1, "Description must not be empty"),
   rawbody: z.string(),
-  createdAt: isoDateTimeSchema.default(defaultValues.createdAt),
+  publication: publicationSchema,
+  writtenAt: z.string().refine(value => z.iso.date().safeParse(value).success || utcTimestamp.safeParse(value).success).optional(),
+  createdAt: isoDateTimeSchema.optional(),
   updatedAt: isoDateTimeSchema.optional(),
+  url: httpsUrlSchema.optional(),
+  sourceLabel: z.string().min(1).optional(),
+  linkLabel: z.string().min(1).optional(),
+  category: z.string().min(1).optional(),
   tags: z.array(z.string()).default(defaultValues.tags()),
   related: z.array(z.string()).default(defaultValues.related()),
-  thumbnail: z.string().optional(),
+  thumbnail: imagePathSchema.optional(),
+  thumbnailAlt: z.string().optional(),
+  gallery: z.array(z.object({ image: imagePathSchema, alt: z.string(), caption: z.string().optional() })).optional(),
   featured: z.boolean().default(defaultValues.featured),
 });
 
 export const PageSchema = z.object({
   title: z.string().min(1, "Title must not be empty"),
   description: z.string().min(1, "Description must not be empty"),
-  createdAt: isoDateTimeSchema.default(defaultValues.createdAt),
+  createdAt: isoDateTimeSchema.optional(),
   updatedAt: isoDateTimeSchema.optional(),
   desk: z.array(z.object({
     label: z.string().min(1),
@@ -102,7 +115,6 @@ export const ProfileSchema = z.object({
 
 // Schema definitions with enums
 const ProjectStatusEnum = z.enum(["active", "completed", "maintained"]);
-const ProjectCategoryEnum = z.enum(["Tools", "Research", "Web"]);
 const ProjectLinkTypeEnum = z.enum([
   "github",
   "live",
@@ -119,7 +131,8 @@ export const ProjectSchema = z.object({
   description: z.string().min(1, "Project needs a description"),
   techs: z.array(z.string()).min(1, "Please provide at least one tech"),
   status: ProjectStatusEnum.optional(),
-  category: ProjectCategoryEnum,
+  publication: publicationSchema,
+  category: z.string().min(1),
   order: z.number().int().positive(),
   summary: z.string().min(1).optional(),
   cvSummary: z.string().min(1).optional(),
@@ -133,7 +146,7 @@ export const ProjectSchema = z.object({
 
 // Type exports derived from schemas (single source of truth)
 export type ProjectStatus = z.infer<typeof ProjectStatusEnum>;
-export type ProjectCategory = z.infer<typeof ProjectCategoryEnum>;
+export type ProjectCategory = string;
 export type ProjectLinkType = z.infer<typeof ProjectLinkTypeEnum>;
 export type ProjectLink = {
   type: ProjectLinkType;
@@ -156,12 +169,12 @@ const contentConfig = {
     }),
     posts: defineCollection({
       type: "page",
-      source: "blog/*.md",
+      source: { include: "blog/*.md", exclude: publicationIndex("blog").exclude },
       schema: PostSchema,
     }),
     projects: defineCollection({
       type: "data",
-      source: "projects/*.yml",
+      source: { include: "projects/*.yml", exclude: publicationIndex("projects").exclude },
       schema: ProjectSchema,
     }),
     profile: defineCollection({

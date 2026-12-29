@@ -1,0 +1,9 @@
+projectCategories:
+  - Tools
+  - Research
+  - Web
+postCategories: []
+tags:
+  - netlify
+  - serverless
+  - typescript

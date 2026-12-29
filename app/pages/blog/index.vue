@@ -1,8 +1,10 @@
 <script setup lang="ts">
 import { useDayjs, useReadingTime, useSeo, useAsyncData, useRoute, useRouter } from "#imports";
+import { publicAsset } from "../../../shared/publication";
 import { computed } from "vue";
 import { useContentData } from "~/composables/useContentData";
 
+const base = useRuntimeConfig().app.baseURL;
 const route = useRoute();
 const router = useRouter();
 const dayjs = useDayjs();
@@ -58,8 +60,10 @@ const { data: archivePosts } = await useAsyncData(
 const archiveMonths = computed(() => {
     const counts = new Map<string, { label: string; count: number; path: string }>();
     for (const post of archivePosts.value?.items ?? []) {
-        const month = dayjs(post.createdAt).format("YYYY-MM");
-        const entry = counts.get(month) ?? { label: dayjs(post.createdAt).format("MMMM YYYY"), count: 0, path: post.path };
+        const archiveTime = post.createdAt || post.writtenAt;
+        if (!archiveTime) continue;
+        const month = dayjs(archiveTime).format("YYYY-MM");
+        const entry = counts.get(month) ?? { label: dayjs(archiveTime).format("MMMM YYYY"), count: 0, path: post.url || post.path };
         entry.count += 1;
         counts.set(month, entry);
     }
@@ -96,14 +100,17 @@ if (currentPage.value !== (Number(route.query.page) || 1)) {
                     <article v-for="post in posts.items" :key="post.id" class="blogpost">
                         <div class="postmeta">
                             <svg class="mark mark-pencil" viewBox="0 0 32 32" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 21.5 22.3 3.9c2.7-3 8.5 2.8 6.5 5l-16 17.4-9.3 3.2 3.5-8.4M7.2 21.2q3.5 1.1 5.6 5.1M20.2 6.9l5.6 4.8" stroke-width="1.85"/><path d="M10.2 22.2 22.4 9.1" stroke-width="1.6"/><path d="M5.6 25.1l2.8 2.4-4.9 2z" fill="currentColor" stroke="none"/></svg>
-                            <time :datetime="post.createdAt">{{ dayjs(post.createdAt).format("DD MMM YYYY") }}</time>
-                            <i v-if="postReadingTime(post.rawbody)" aria-hidden="true">/</i>
+                            <time v-if="post.writtenAt || post.createdAt" :datetime="post.writtenAt || post.createdAt">{{ dayjs(post.writtenAt || post.createdAt).format("DD MMM YYYY") }}</time>
+                            <i v-if="(post.writtenAt || post.createdAt) && postReadingTime(post.rawbody)" aria-hidden="true">/</i>
                             <span v-if="postReadingTime(post.rawbody)">{{ postReadingTime(post.rawbody) }} read</span>
                         </div>
-                        <h2><NuxtLink :to="post.path">{{ post.title }}</NuxtLink></h2>
+                        <h2><a v-if="post.url" :href="post.url" target="_blank" rel="noopener noreferrer">{{ post.title }}</a><NuxtLink v-else :to="post.path">{{ post.title }}</NuxtLink></h2>
+                        <img v-if="post.thumbnail" class="post-list-thumbnail" :src="publicAsset(post.thumbnail, base)" :alt="post.thumbnailAlt || ''" />
                         <p>{{ post.description }}</p>
+                        <p v-if="post.sourceLabel" class="source-label">{{ post.sourceLabel }}</p>
                         <span v-if="post.tags?.length" class="tags"><span v-for="tag in post.tags" :key="tag">#{{ tag }}</span></span>
-                        <NuxtLink :to="post.path" class="read">Read the post →</NuxtLink>
+                        <a v-if="post.url" :href="post.url" class="read" target="_blank" rel="noopener noreferrer">{{ post.linkLabel || "Read the post →" }}</a>
+                        <NuxtLink v-else :to="post.path" class="read">{{ post.linkLabel || "Read the post →" }}</NuxtLink>
                     </article>
                     <hr v-if="isLastPage" />
                     <p v-if="isLastPage" class="endnote">That’s the whole archive so far. <svg class="mark mark-heart" viewBox="0 0 32 32" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M16.9 28.4Q1.5 18.3 2.6 11.4C3.9 2.9 12.6 3.9 16.3 11 22.1-2.2 32.1 5.3 29 13.9q-1 4.7-12.3 14.4" stroke-width="1.85"/><path d="M6.7 12.7q-.2-3.1 2.7-3.5M22.1 20.1l3.1-3.8" stroke-width="1.6"/></svg></p>
@@ -121,7 +128,7 @@ if (currentPage.value !== (Number(route.query.page) || 1)) {
                 <NuxtLink v-for="month in archiveMonths" :key="month.key" class="month" :to="month.path">{{ month.label }} <span>({{ month.count }})</span></NuxtLink>
                 <section class="blog-subscribe">
                     <h2>Subscribe</h2>
-                    <a href="/blog/rss.xml"><Icon name="ph:rss" aria-hidden="true" />RSS feed</a>
+                    <a :href="`${base}blog/rss.xml`"><Icon name="ph:rss" aria-hidden="true" />RSS feed</a>
                 </section>
             </aside>
         </div>

@@ -1,8 +1,8 @@
 import { queryCollection } from "@nuxt/content/nitro";
 
 export default defineEventHandler(async (event) => {
-  const config = useRuntimeConfig();
-  const siteUrl = config.public.siteUrl || "https://gokay.biz";
+  const root = await siteRoot(event);
+  const absolutePath = (path: string) => root + path;
 
   // routes with their priorities and change frequencies
   const staticRoutes = [
@@ -15,9 +15,8 @@ export default defineEventHandler(async (event) => {
 
   try {
     // Fetch blog posts
-    const posts = await queryCollection(event, "posts")
-      .order("createdAt", "DESC")
-      .all();
+    const posts = (await queryCollection(event, "posts").all())
+      .filter((post) => post.publication !== "draft" && !post.url);
 
     // Fetch pages
     const pages = await queryCollection(event, "pages")
@@ -38,7 +37,7 @@ export default defineEventHandler(async (event) => {
     for (const route of staticRoutes) {
       xml += `
   <url>
-    <loc>${siteUrl}${route.path}</loc>
+    <loc>${absolutePath(route.path)}</loc>
     <lastmod>${currentDate}</lastmod>
     <changefreq>${route.changefreq}</changefreq>
     <priority>${route.priority}</priority>
@@ -47,16 +46,12 @@ export default defineEventHandler(async (event) => {
 
     // Add blog posts
     for (const post of posts) {
-      const lastmod = post.updatedAt
-        ? new Date(post.updatedAt).toISOString().split("T")[0]
-        : post.createdAt
-          ? new Date(post.createdAt).toISOString().split("T")[0]
-          : currentDate;
+      const semanticTime = post.updatedAt || post.createdAt || post.writtenAt;
+      const lastmod = semanticTime ? `\n    <lastmod>${new Date(semanticTime).toISOString().split("T")[0]}</lastmod>` : "";
 
       xml += `
   <url>
-    <loc>${siteUrl}${post.path}</loc>
-    <lastmod>${lastmod}</lastmod>
+    <loc>${absolutePath(post.path)}</loc>${lastmod}
     <changefreq>monthly</changefreq>
     <priority>0.8</priority>
   </url>`;
@@ -73,7 +68,7 @@ export default defineEventHandler(async (event) => {
 
       xml += `
   <url>
-    <loc>${siteUrl}${removePagePath}</loc>
+    <loc>${absolutePath(removePagePath)}</loc>
     <lastmod>${lastmod}</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.7</priority>
