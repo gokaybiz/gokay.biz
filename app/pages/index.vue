@@ -77,7 +77,7 @@ const processedPosts = computed(() =>
   <div class="homepage home-page">
     <div class="central">
       <section class="intro" aria-labelledby="home-title">
-        <h1 id="home-title">Hi, I’m <em>Gökay!</em><img class="star" src="/ink/star.svg" alt="" /></h1>
+        <h1 id="home-title">Hi, I’m <em>Gökay!</em><img class="star" src="/assets/star.svg" alt="" /></h1>
         <ContentRenderer v-if="homeIntro" :value="homeIntro" />
         <div class="quick">
           <NuxtLink to="/cv">View my résumé</NuxtLink>
@@ -128,7 +128,7 @@ const processedPosts = computed(() =>
         </div>
         <article v-for="post in processedPosts" :key="post.path">
           <div class="entry">
-            <img class="mark" src="/ink/marks/blog.svg" alt="" aria-hidden="true" />
+            <img class="mark" src="/assets/marks/blog.svg" alt="" aria-hidden="true" />
             <NuxtLink :to="post.path">{{ post.title }}</NuxtLink>
             <time :datetime="post.createdAt">{{ post.formattedDate }} ago</time>
           </div>
@@ -146,7 +146,7 @@ const processedPosts = computed(() =>
         </ul>
       </section>
       <section class="played" aria-labelledby="last-played-title">
-        <h2 id="last-played-title"><img class="mark" src="/ink/marks/cassette.svg" alt="" aria-hidden="true">Last played</h2>
+        <h2 id="last-played-title"><img class="mark" src="/assets/marks/cassette.svg" alt="" aria-hidden="true">Last played</h2>
         <p v-if="musicFeed.state.value.tag === 'idle' || musicFeed.state.value.tag === 'pending'" class="played-state" role="status">Loading listening history…</p>
         <p v-else-if="musicFeed.state.value.tag === 'failure'" class="played-state" role="status">Listening history is temporarily unavailable.</p>
         <template v-else-if="latestTrack">

@@ -39,7 +39,7 @@ setPageSeo({
     <div v-else class="music">
       <div class="music-column">
         <section class="tracklist">
-          <div class="row-title"><img class="mark" src="/ink/marks/songs.svg" alt="" aria-hidden="true"><h2>Latest tracks</h2></div>
+          <div class="row-title"><img class="mark" src="/assets/marks/songs.svg" alt="" aria-hidden="true"><h2>Latest tracks</h2></div>
           <div v-if="isLoading" class="loading-rows" role="status" aria-label="Loading recent tracks">
             <div v-for="i in 12" :key="`recent-${i}`" class="track-skeleton" />
           </div>
@@ -56,7 +56,7 @@ setPageSeo({
           <p v-else-if="!isLoading" class="empty-state">No recent tracks found.</p>
         </section>
         <section v-if="isLoading || frequentTracks.length" class="tracklist">
-          <div class="row-title"><img class="mark" src="/ink/marks/songs.svg" alt="" aria-hidden="true"><h2>Recent obsessions</h2></div>
+          <div class="row-title"><img class="mark" src="/assets/marks/songs.svg" alt="" aria-hidden="true"><h2>Recent obsessions</h2></div>
           <div v-if="isLoading" class="loading-rows" role="status" aria-label="Loading recent counts">
             <div v-for="i in 12" :key="`frequent-${i}`" class="track-skeleton" />
           </div>
@@ -71,7 +71,7 @@ setPageSeo({
         </section>
       </div>
       <section class="chart">
-        <div class="row-title"><img class="mark" src="/ink/marks/cassette.svg" alt="" aria-hidden="true"><h2>Monthly favorites</h2></div>
+        <div class="row-title"><img class="mark" src="/assets/marks/cassette.svg" alt="" aria-hidden="true"><h2>Monthly favorites</h2></div>
         <div v-if="isLoading" class="loading-rows" role="status" aria-label="Loading monthly favorites">
           <div v-for="i in 5" :key="`monthly-${i}`" class="track-skeleton" />
         </div>

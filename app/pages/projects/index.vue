@@ -163,7 +163,7 @@ const referenceAnchors: Readonly<Record<string, string>> = {
         :data-status="project.status"
         :data-category="project.category"
       >
-        <img class="prmark" src="/ink/marks/projects.svg" alt="" aria-hidden="true" />
+        <img class="prmark" src="/assets/marks/projects.svg" alt="" aria-hidden="true" />
         <div class="project-copy">
           <h2 :id="referenceAnchors[projectAnchor(project)]">{{ project.title }}</h2>
           <p class="tools">{{ project.techs.join(" · ") }}</p>

@@ -65,7 +65,7 @@ p {
   inset: 4px -3px;
   z-index: -1;
   background: var(--sea);
-  mask: url("/ink/swash.svg") center/100% 100% no-repeat;
+  mask: url("/assets/swash.svg") center/100% 100% no-repeat;
 }
 .back-home:is(:hover, :focus-visible) {
   color: var(--red);

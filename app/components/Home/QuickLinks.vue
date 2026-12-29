@@ -2,7 +2,7 @@
 import { useRoute } from "#imports";
 import { ref } from "vue";
 import { useProfile } from "~/composables/useProfile";
-import badgeSvg from "~/assets/ink/button-88.svg?raw";
+import badgeSvg from "~/assets/images/button-88.svg?raw";
 
 interface NavigationLink {
     readonly title: string;

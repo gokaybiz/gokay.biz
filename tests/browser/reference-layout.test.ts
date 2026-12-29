@@ -176,6 +176,46 @@ test("About keeps the ring and right-hand accents on the portrait, not the name"
   } finally { await browser.close(); }
 });
 
+test("header labels change with the breadcrumb without fetching separate artwork", { skip: !baseUrl, timeout: 30_000 }, async () => {
+  const browser = await chromium.launch({ headless: true });
+  try {
+    const page = await browser.newPage({ viewport: { width: 1320, height: 900 } });
+    const labels: string[] = [];
+    let documents = 0;
+    page.on("request", request => {
+      if (request.resourceType() === "document") documents++;
+      if (request.url().includes("/assets/labels/")) labels.push(request.url());
+    });
+    await page.route("**/assets/labels/**", route => route.abort());
+    await page.goto(new URL("/projects", baseUrl!).href);
+    await waitForHydration(page);
+    const menu = page.getByRole("navigation", { name: "Main" });
+    for (const [slug, title] of [["projects", "Projects"], ["blog", "Blog"], ["cv", "Résumé"], ["about", "About"]] as const) {
+      const link = menu.getByRole("link", { name: title, exact: true });
+      if (slug !== "projects") await link.click();
+      await page.waitForFunction(slug => document.querySelector(".crumb span:last-child")?.textContent === slug, slug);
+      const label = await page.evaluate(() => {
+        const svg = document.querySelector<SVGSVGElement>(".section-label");
+        return {
+          title: svg?.querySelector("text")?.textContent,
+          icon: svg?.querySelector("image")?.getAttribute("href"),
+          height: svg && getComputedStyle(svg).height,
+        };
+      });
+      const mark = link.locator("img");
+      await mark.evaluate((image: HTMLImageElement) => image.decode());
+      assert.equal(await mark.getAttribute("src"), `/assets/marks/${slug}.svg`);
+      assert.deepEqual(label, { title, icon: await mark.getAttribute("src"), height: "31px" });
+    }
+    await menu.getByRole("link", { name: "Home", exact: true }).click();
+    await page.locator(".mast .byline").waitFor();
+    assert.equal(documents, 1);
+    assert.deepEqual(labels, []);
+  } finally {
+    await browser.close();
+  }
+});
+
 test("header ribbon keeps subtle separators and an accessible monochrome LinkedIn mark", { skip: !baseUrl, timeout: 30_000 }, async () => {
   const browser = await chromium.launch({ headless: true });
   try {
