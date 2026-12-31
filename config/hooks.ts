@@ -1,7 +1,18 @@
 import type { HooksConfig } from "./types";
+import { publicationFields } from "./publication";
 
 export const hooksConfig: HooksConfig = {
   hooks: {
+    "content:file:beforeParse": ({ file }) => {
+      const isPost = /(?:^|[\\/])blog[\\/].+\.md$/i.test(file.path);
+      const isProject = /(?:^|[\\/])projects[\\/].+\.ya?ml$/i.test(file.path);
+      if (!isPost && !isProject) return;
+      // A file can become a draft while the local dev watcher is running.
+      if (publicationFields(file.body, isPost).publication !== "draft") return;
+      file.body = isPost
+          ? `---\ntitle: Unpublished\ndescription: Unpublished\nrawbody: ""\npublication: draft\n---\n`
+          : `title: Unpublished\ndescription: Unpublished\ntechs: [Unpublished]\npublication: draft\ncategory: Other\norder: 1\n`;
+    },
     "vite:extendConfig": (viteConfig) => {
       const css = viteConfig.css;
       const legacyCssSourcemap = css?.devSourcemap;

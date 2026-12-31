@@ -6,20 +6,11 @@ import { useLiveFeed } from "~/composables/useLiveFeed";
 import { projectSlug } from "~/lib/content/project-slug";
 import { computed, ref } from "vue";
 
-interface Activity {
-  readonly icon: string;
-  readonly description: string;
-}
-
 const { setPageSeo, createHomepageSeo } = useSeo();
 setPageSeo(createHomepageSeo());
 
 const dayjs = useDayjs();
-const activities: Activity[] = [
-  { icon: "ph:code", description: "Working on refactoring old projects." },
-  { icon: "ph:translate", description: "Learning Swedish." },
-  { icon: "ph:music-note-simple", description: "Exploring new music tastes." },
-];
+const activities = useRuntimeConfig().public.activities;
 
 const { data: homeIntro } = await useAsyncData("home-intro", () => queryCollection("home").first());
 const { latestPosts: readLatestPosts } = useContentData();
@@ -68,7 +59,7 @@ const hasLatestPosts = computed(() => Boolean(latestPosts.value?.length));
 const processedPosts = computed(() =>
   latestPosts.value?.map((post) => ({
     ...post,
-    formattedDate: dayjs(post.createdAt).fromNow(true),
+    formattedDate: post.createdAt || post.writtenAt ? dayjs(post.createdAt || post.writtenAt).fromNow(true) : "",
   })) ?? [],
 );
 </script>
@@ -77,7 +68,7 @@ const processedPosts = computed(() =>
   <div class="homepage home-page">
     <div class="central">
       <section class="intro" aria-labelledby="home-title">
-        <h1 id="home-title">Hi, I’m <em>Gökay!</em><img class="star" src="/ink/star.svg" alt="" /></h1>
+        <h1 id="home-title">Hi, I’m <em>Gökay!</em><img class="star" src="/assets/star.svg" alt="" /></h1>
         <ContentRenderer v-if="homeIntro" :value="homeIntro" />
         <div class="quick">
           <NuxtLink to="/cv">View my résumé</NuxtLink>
@@ -128,9 +119,10 @@ const processedPosts = computed(() =>
         </div>
         <article v-for="post in processedPosts" :key="post.path">
           <div class="entry">
-            <img class="mark" src="/ink/marks/blog.svg" alt="" aria-hidden="true" />
-            <NuxtLink :to="post.path">{{ post.title }}</NuxtLink>
-            <time :datetime="post.createdAt">{{ post.formattedDate }} ago</time>
+            <img class="mark" src="/assets/marks/blog.svg" alt="" aria-hidden="true" />
+            <a v-if="post.url" :href="post.url" target="_blank" rel="noopener noreferrer">{{ post.title }}</a>
+            <NuxtLink v-else :to="post.path">{{ post.title }}</NuxtLink>
+            <time v-if="post.formattedDate" :datetime="post.createdAt || post.writtenAt">{{ post.formattedDate }} ago</time>
           </div>
           <p v-if="post.description">{{ post.description }}</p>
         </article>
@@ -142,11 +134,11 @@ const processedPosts = computed(() =>
       <section class="now" aria-labelledby="currently-title">
         <h2 id="currently-title"><span>Currently</span></h2>
         <ul>
-          <li v-for="activity in activities" :key="activity.description"><span>{{ activity.description }}</span></li>
+          <li v-for="activity in activities" :key="activity"><span>{{ activity }}</span></li>
         </ul>
       </section>
       <section class="played" aria-labelledby="last-played-title">
-        <h2 id="last-played-title"><img class="mark" src="/ink/marks/cassette.svg" alt="" aria-hidden="true">Last played</h2>
+        <h2 id="last-played-title"><img class="mark" src="/assets/marks/cassette.svg" alt="" aria-hidden="true">Last played</h2>
         <p v-if="musicFeed.state.value.tag === 'idle' || musicFeed.state.value.tag === 'pending'" class="played-state" role="status">Loading listening history…</p>
         <p v-else-if="musicFeed.state.value.tag === 'failure'" class="played-state" role="status">Listening history is temporarily unavailable.</p>
         <template v-else-if="latestTrack">

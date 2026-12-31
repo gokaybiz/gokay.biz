@@ -48,7 +48,7 @@ export const modulesConfig: ModulesConfig = {
 		renderer: {
 			anchorLinks: true,
 			alias: {
-				a: "UtilLink",
+				a: "ContentAnchor",
 				img: "UtilImg",
 			},
 		},

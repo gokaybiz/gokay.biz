@@ -4,6 +4,7 @@ import type { ProjectsCollectionItem } from "@nuxt/content";
 import type { ProjectCategory, ProjectLink, ProjectStatus } from "@/../content.config.ts";
 import { useSeo, useAsyncData } from "#imports";
 import { useContentData } from "~/composables/useContentData";
+import { useFragmentTarget } from "~/composables/useFragmentTarget";
 import { projectSlug } from "~/lib/content/project-slug";
 import { computed, ref, watch } from "vue";
 interface ProjectWithComputedData
@@ -32,7 +33,7 @@ const getLinkIcon = (linkType: ProjectLink["type"]): string => {
   return iconMap[linkType];
 };
 
-const formatLinkText = (linkType: string): string => ({ github: "Source code", live: "Live site", demo: "Demo", paper: "Paper", contact: "Ask me about JobHunt" }[linkType] || linkType.replace("-", " "));
+const formatLinkText = (linkType: string, projectTitle: string): string => ({ github: "Source code", live: "Live site", demo: "Demo", paper: "Paper", contact: `Ask me about ${projectTitle}` }[linkType] || linkType.replace("-", " "));
 const formatDescription = (description: string): string[] =>
   description
     .split(/\n{2,}/)
@@ -47,7 +48,7 @@ const transformProject = (
   formattedLinks: (project.links || []).map((link) => ({
     ...link,
     icon: getLinkIcon(link.type),
-    displayText: formatLinkText(link.type),
+    displayText: formatLinkText(link.type, project.title),
   })),
 });
 
@@ -97,22 +98,28 @@ setPageSeo({
 const projectsWithFormattedData = computed(() =>
   (projects.value ?? []).map(transformProject),
 );
-const selectedCategory = ref<ProjectCategory | "all">("all");
+const selectedCategory = ref<ProjectCategory | null>(null);
 const selectedStatus = ref<ProjectStatus | "all">("all");
 const route = useRoute();
 watch(() => route.hash, (hash) => {
   if (!hash) return;
-  selectedCategory.value = "all";
+  selectedCategory.value = null;
   selectedStatus.value = "all";
 });
-const categories: readonly ProjectCategory[] = ["Tools", "Research", "Web"];
-const categoryFilters = computed(() => [
-  { category: "all" as const, count: projectsWithFormattedData.value.length },
-  ...categories.map((category) => ({
-    category,
-    count: projectsWithFormattedData.value.filter((project) => project.category === category).length,
-  })),
-]);
+useFragmentTarget(".projects-page .project");
+const categoryOrder = ["Tools", "Research", "Web"];
+const categoryFilters = computed(() => {
+  const discovered = [...new Set(projectsWithFormattedData.value.map((project) => project.category))];
+  const categories = [...categoryOrder.filter((category) => discovered.includes(category)),
+    ...discovered.filter((category) => !categoryOrder.includes(category)).sort((a, b) => a.localeCompare(b))];
+  return [
+    { category: null, count: projectsWithFormattedData.value.length },
+    ...categories.map((category) => ({
+      category: category as ProjectCategory,
+      count: projectsWithFormattedData.value.filter((project) => project.category === category).length,
+    })),
+  ];
+});
 const statusFilters = computed(() => {
   const allProjects = projectsWithFormattedData.value;
   const statuses: readonly ProjectStatus[] = ["active", "maintained", "completed"];
@@ -121,7 +128,7 @@ const statusFilters = computed(() => {
     .filter(({ count }) => count > 0);
 });
 const visibleProjects = computed(() => projectsWithFormattedData.value.filter((project) =>
-  (selectedCategory.value === "all" || project.category === selectedCategory.value) &&
+  (selectedCategory.value === null || project.category === selectedCategory.value) &&
   (selectedStatus.value === "all" || project.status === selectedStatus.value),
 ));
 const projectAnchor = (project: ProjectWithComputedData) => projectSlug(project.id);
@@ -139,9 +146,9 @@ const referenceAnchors: Readonly<Record<string, string>> = {
       <h1>Projects &amp; <em>experiments</em></h1>
     </header>
     <div class="filters" role="group" aria-label="Filter projects by category">
-      <button v-for="filter in categoryFilters" :key="filter.category" type="button"
+      <button v-for="filter in categoryFilters" :key="filter.category ?? ''" type="button"
         :aria-pressed="selectedCategory === filter.category" @click="selectedCategory = filter.category">
-        {{ filter.category === "all" ? "All" : filter.category }} ({{ filter.count }})
+        {{ filter.category === null ? "All" : filter.category }} ({{ filter.count }})
       </button>
       <label class="status-filter">Status
         <select v-model="selectedStatus" aria-label="Filter projects by status">
@@ -163,7 +170,7 @@ const referenceAnchors: Readonly<Record<string, string>> = {
         :data-status="project.status"
         :data-category="project.category"
       >
-        <img class="prmark" src="/ink/marks/projects.svg" alt="" aria-hidden="true" />
+        <img class="prmark" src="/assets/marks/projects.svg" alt="" aria-hidden="true" />
         <div class="project-copy">
           <h2 :id="referenceAnchors[projectAnchor(project)]">{{ project.title }}</h2>
           <p class="tools">{{ project.techs.join(" · ") }}</p>

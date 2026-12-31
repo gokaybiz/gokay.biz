@@ -1,4 +1,5 @@
 import { useProfile } from "~/composables/useProfile";
+import { siteBaseUrl } from "../../shared/publication";
 import type {
   SeoData,
   SeoConfig,
@@ -454,12 +455,17 @@ const createStructuredDataForType = (
 export const useSeo = () => {
   const route = useRoute();
   const profile = useProfile();
+  const runtimeConfig = useRuntimeConfig();
   const defaults = createDefaultSeoConfig();
-  const config: SeoConfig = profile.value ? {
+  const config: SeoConfig = {
     ...defaults,
-    siteUrl: profile.value.website.replace(/\/$/, ""),
-    author: { ...defaults.author, sameAs: [profile.value.github, profile.value.linkedin] },
-  } : defaults;
+    siteName: runtimeConfig.public.siteName,
+    defaultTitle: runtimeConfig.public.homeTitle,
+    defaultDescription: runtimeConfig.public.homeDescription,
+    titleTemplate: `%s | ${runtimeConfig.public.siteName}`,
+    siteUrl: siteBaseUrl(String(runtimeConfig.public.siteUrl || profile.value?.website || defaults.siteUrl), runtimeConfig.app.baseURL),
+    ...(profile.value ? { author: { ...defaults.author, sameAs: [profile.value.github, profile.value.linkedin] } } : {}),
+  };
 
   const applySeo = (seoData: SeoData) => {
     const currentPath = route.path;

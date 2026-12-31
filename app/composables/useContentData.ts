@@ -2,24 +2,28 @@ import type { ContentReader, ContentOperations } from "~/lib/content/program";
 import type { PagesCollectionItem, PostsCollectionItem, ProjectsCollectionItem } from "@nuxt/content";
 import type { Effect } from "effect";
 
+import { byPublication } from "../../shared/publication";
+
 /** Capture Nuxt context during setup; every query is created and started within its originating app context. */
 export const useContentData = () => {
   const nuxtApp = useNuxtApp();
   const reader: ContentReader = {
-    latestPosts: (count): Promise<PostsCollectionItem[]> => nuxtApp.runWithContext(() =>
-      queryCollection("posts").limit(count).order("createdAt", "DESC").order("updatedAt", "DESC").all()),
+    latestPosts: (count): Promise<PostsCollectionItem[]> => nuxtApp.runWithContext(async () =>
+      (await queryCollection("posts").all()).filter((post) => post.publication !== "draft")
+        .sort(byPublication).slice(0, count)),
     postsPage: (page, pageSize) => nuxtApp.runWithContext(async () => {
+      const posts = (await queryCollection("posts").all()).filter((post) => post.publication !== "draft");
+      posts.sort(byPublication);
       const skip = (page - 1) * pageSize;
-      const [items, total] = await Promise.all([
-        queryCollection("posts").order("updatedAt", "DESC").order("createdAt", "DESC").limit(pageSize).skip(skip).all(),
-        queryCollection("posts").count(),
-      ]);
-      return { items, total };
+      return { items: posts.slice(skip, skip + pageSize), total: posts.length };
     }),
-    requiredPost: (path) => nuxtApp.runWithContext(() => queryCollection("posts").path(path).first()),
+    requiredPost: (path) => nuxtApp.runWithContext(async () => {
+      const post = await queryCollection("posts").path(path).first();
+      return post && post.publication !== "draft" && !post.url ? post : null;
+    }),
     optionalPage: (path) => nuxtApp.runWithContext(() => queryCollection("pages").path(path).first()),
-    projects: (): Promise<ProjectsCollectionItem[]> => nuxtApp.runWithContext(() =>
-      queryCollection("projects").order("order", "ASC").all(),
+    projects: (): Promise<ProjectsCollectionItem[]> => nuxtApp.runWithContext(async () =>
+      (await queryCollection("projects").order("order", "ASC").all()).filter((project) => project.publication !== "draft"),
     ),
   };
 

@@ -3,8 +3,9 @@ import { useAsyncData, useDarkMode } from "#imports";
 import { useShellState } from "~/composables/useShellState";
 import { PROFILE_DATA_KEY } from "~/composables/useProfile";
 import type { ProfileCollectionItem } from "@nuxt/content";
+import { sectionMark, sections } from "~/lib/shell/navigation";
 
-type NavLink = Readonly<{ title: string; to: string; icon: string }>;
+const base = useRuntimeConfig().app.baseURL;
 const toggleDarkMode = useDarkMode();
 const { theme } = useShellState();
 await useAsyncData<ProfileCollectionItem | null>(PROFILE_DATA_KEY, async () => {
@@ -16,15 +17,9 @@ await useAsyncData<ProfileCollectionItem | null>(PROFILE_DATA_KEY, async () => {
     }
 });
 
-const navLinks: ReadonlyArray<NavLink> = [
-    { title: "Home", to: "/", icon: "/ink/marks/home.svg" },
-    { title: "Résumé", to: "/cv", icon: "/ink/marks/cv.svg" },
-    { title: "Projects", to: "/projects", icon: "/ink/marks/projects.svg" },
-    { title: "Blog", to: "/blog", icon: "/ink/marks/blog.svg" },
-    { title: "About", to: "/about", icon: "/ink/marks/about.svg" },
-    { title: "Photos", to: "/photos", icon: "/ink/marks/photos.svg" },
-    { title: "Songs", to: "/songs", icon: "/ink/marks/songs.svg" },
-    { title: "Contact", to: "/contact", icon: "/ink/marks/contact.svg" },
+const navLinks = [
+    { title: "Home", to: "/", icon: sectionMark(base, "home") },
+    ...sections.map(({ slug, title }) => ({ title, to: `/${slug}`, icon: sectionMark(base, slug) })),
 ];
 </script>
 

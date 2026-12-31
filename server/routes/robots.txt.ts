@@ -1,6 +1,5 @@
 export default defineEventHandler(async (event) => {
-  const config = useRuntimeConfig();
-  const siteUrl = config.public.siteUrl || "https://gokay.biz";
+  const siteUrl = await siteRoot(event);
 
   const robotsContent = `User-agent: *
 Allow: /

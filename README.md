@@ -1,89 +1,36 @@
-# gokay.biz
+# [gokay.biz](https://gokay.biz)
 
-Look at the [Nuxt documentation](https://nuxt.com/docs/getting-started/introduction) to learn more.
+[![Homepage of gokay.biz showing the hand-drawn navigation, selected projects and profile](demo.webp)](https://gokay.biz)
 
-## Setup
+My personal website and blog, built with [Nuxt](https://nuxt.com/), Vue, TypeScript and Tailwind CSS.
 
-Use the Node 24 version in `.node-version` and the pnpm version pinned in `package.json`.
+### ✨ Features
+
+- A [résumé](https://gokay.biz/cv) and [project portfolio](https://gokay.biz/projects) with category and status filters.
+- A [Markdown blog](https://gokay.biz/blog) powered by Nuxt Content, with syntax highlighting and an [RSS feed](https://gokay.biz/blog/rss.xml).
+- A [photo gallery](https://gokay.biz/photos) from VSCO and [listening history](https://gokay.biz/songs) from Last.fm.
+- A hand-drawn theme with light and dark modes. Pull the cord to switch between them.
+- A local [Decap CMS](https://decapcms.org/) editor for posts, projects, pages and images.
+
+### 🔧 Getting Started
+
+Install [Git](https://git-scm.com/), [Node.js](https://nodejs.org/) 24.22.3 and [pnpm](https://pnpm.io/installation) 10.34.9, then run:
 
 ```bash
-corepack enable
+git clone https://github.com/gokaybiz/gokay.biz.git
+cd gokay.biz
 pnpm install --frozen-lockfile
-```
-
-Copy `.env.example` to `.env` for local development. Run `pnpm typecheck` to check the application and `pnpm generate` to build the prerendered site that Netlify publishes from `dist/`.
-
-The focused browser regressions use the development-only Playwright dependency and a running dev or production server. Install Chromium once, then run:
-
-```bash
-pnpm exec playwright install chromium
-BASE_URL=http://127.0.0.1:4313 pnpm run test:profile-clock:browser
-BASE_URL=http://127.0.0.1:4313 pnpm run test:profile-avatar:browser
-BASE_URL=http://127.0.0.1:4313 pnpm run test:navigation:browser
-```
-
-The clock test holds Nuxt scripts while the visible clock ticks, then checks hydration with the avatar pending and clock cleanup across real SPA navigation. The avatar tests cover early SSR requests, opposing curtains, already-loaded photos, no-JavaScript rendering, reduced motion, and the static failure sketch. Navigation checks cover prompt paint after content readiness, mobile scroll resets, history restoration, and anchor destinations.
-
-## Development Server
-
-Start the development server on `http://localhost:3000`:
-
-```bash
-# npm
-npm run dev
-
-# pnpm
 pnpm dev
-
-# yarn
-yarn dev
-
-# bun
-bun run dev
 ```
 
-## Production
+Open [localhost:3000](http://localhost:3000). To enable the music and photo feeds, copy [`.env.example`](.env.example) to `.env` and fill in the Last.fm and VSCO settings.
 
-Build the application for production:
+### ✍️ Editing Content
 
-```bash
-# npm
-npm run build
+Edit Markdown and YAML files in [`content/`](content/) or run `pnpm cms` to open the [local editor](http://127.0.0.1:4815/). See the [editing guide](cms/README.md) for drafts, images and publishing.
 
-# pnpm
-pnpm build
+### 🚀 Deployment
 
-# yarn
-yarn build
+Run `pnpm generate` to build the static site in `dist/`, then `pnpm preview:static` to preview it at [localhost:4173](http://127.0.0.1:4173/).
 
-# bun
-bun run build
-```
-
-Locally preview production build:
-
-```bash
-# npm
-npm run preview
-
-# pnpm
-pnpm preview
-
-# yarn
-yarn preview
-
-# bun
-bun run preview
-```
-
-Check out the [deployment documentation](https://nuxt.com/docs/getting-started/deployment) for more information.
-
-### VSCO photos troubleshooting
-
-For the Netlify photos function, open **Cloud compute > Functions > photos > Logs** after redeploying to inspect bounded VSCO failure records. Records contain only the failure stage and safe classification, optional upstream status or allowlisted connection code, and Node/OpenSSL versions; they never include request URLs, headers, credentials, response bodies, or raw errors. Example:
-
-```json
-{"event":"vsco.request_failed","stage":"site-lookup","kind":"http","status":403,"node":"24.22.3","openssl":"3.5.9"}
-```
-
-This diagnostic does not identify or fix the upstream cause. Local/Nitro photos handling remains silent.
+The site is hosted on [Netlify](https://www.netlify.com/). Build settings are in [`netlify.toml`](netlify.toml).

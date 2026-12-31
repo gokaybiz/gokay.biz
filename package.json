@@ -4,9 +4,14 @@
 	"type": "module",
 	"scripts": {
 		"build": "nuxt build",
+		"cms": "node cms/start.mjs",
+		"check": "node cms/check.mjs && pnpm typecheck && pnpm test",
+		"test:cms": "node --test cms/*.test.mjs",
+		"test:cms:site": "node cms/editor.test.mjs --site",
 		"dev": "nuxt dev",
 		"generate": "nuxt generate",
 		"preview": "nuxt preview",
+		"preview:static": "node cms/preview.mjs",
 		"test": "tsx --test tests/*.test.ts",
 		"test:profile-clock:browser": "tsx --test tests/browser/profile-clock.test.ts",
 		"test:navigation:browser": "tsx --test tests/browser/navigation.test.ts",
@@ -48,6 +53,10 @@
 		"@netlify/functions": "^6.1.2",
 		"@types/node": "^24.15.0",
 		"@types/rss": "^0.0.32",
+		"decap-cms": "3.20.0",
+		"open": "11.0.4",
+		"sharp": "0.35.6",
+		"yaml": "2.9.1",
 		"gray-matter": "^4.0.3",
 		"husky": "^9.1.7",
 		"playwright": "1.65.1",
@@ -58,6 +67,12 @@
 	},
 	"pnpm": {
 		"overrides": {
+			"decap-cms@3.20.0>codemirror": "-",
+			"decap-cms@3.20.0>decap-cms-app": "-",
+			"decap-cms@3.20.0>create-react-class": "-",
+			"decap-cms@3.20.0>decap-cms-media-library-s3": "-",
+			"decap-cms@3.20.0>decap-cms-media-library-cloudinary": "-",
+			"decap-cms@3.20.0>decap-cms-media-library-uploadcare": "-",
 			"@tailwindcss/typography@0.5.20>postcss-selector-parser": "6.1.6"
 		},
 		"onlyBuiltDependencies": [

@@ -1,4 +1,14 @@
 import type { RuntimeConfigType } from "./types";
+import { readFileSync } from "node:fs";
+import { parse } from "yaml";
+import { z } from "zod";
+
+// Pick public values explicitly: never serialize the settings directory or private metadata.
+const text = z.string().min(1);
+const site = z.object({
+  siteName: text, homeTitle: text, homeDescription: text, timezone: text, location: text,
+  activities: z.array(text),
+}).parse(parse(readFileSync("settings/site.yml", "utf8")));
 
 export const runtimeConfig: RuntimeConfigType = {
 	runtimeConfig: {
@@ -8,13 +18,11 @@ export const runtimeConfig: RuntimeConfigType = {
 
 		// Config that is also exposed to the client side
 		public: {
-			timezone: "Europe/Stockholm",
-			location: "Stockholm, Sweden",
+			...site,
 			avatarUrl: "",
 			lastfmUser: "",
 			vscoUser: "",
 			siteUrl: "",
-			siteName: "Gökay Biz",
 		},
 	},
 };

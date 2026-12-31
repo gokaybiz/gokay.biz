@@ -1,3 +1,4 @@
+import { publicationIndex } from "./publication";
 import type { BuildConfig } from "./types";
 
 export const buildConfig: BuildConfig = {
@@ -5,7 +6,7 @@ export const buildConfig: BuildConfig = {
 	nitro: {
 		preset: "netlify",
 		prerender: {
-			routes: ["/sitemap.xml", "/robots.txt", "/blog/rss.xml"],
+			routes: ["/sitemap.xml", "/robots.txt", "/blog/rss.xml", ...publicationIndex("blog").routes],
 			autoSubfolderIndex: false,
 		},
 	},

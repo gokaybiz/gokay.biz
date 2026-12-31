@@ -42,7 +42,8 @@ const loadedSize = reactive({
 });
 
 // --- Constants ---
-const FALLBACK_URL = "/icon.png";
+const base = useRuntimeConfig().app.baseURL;
+const FALLBACK_URL = `${base}icon.png`;
 
 // --- State ---
 const imageState = ref<ImageState>({ status: "loading" });
@@ -163,6 +164,7 @@ const initializeImageLoad = (src: ImageSource): void => {
   if (!src) return;
 
   transitionToLoading();
+  if (src.startsWith("/")) return;
   const url = getSafeImageUrl(src, props.optimize);
   loadImage(url);
 };
@@ -181,8 +183,9 @@ onMounted(() => {
 </script>
 
 <template>
+  <img v-if="props.src?.startsWith('/')" :src="base + props.src.slice(1)" :alt="props.alt || ''" :title="displayTitle" loading="lazy" style="max-width:100%;height:auto" />
   <span
-    v-if="props.src"
+    v-else-if="props.src"
     :style="backgroundStyle"
     :class="{
       'bg-gray-100 animate-pulse dark:bg-neutral-700 bg-no-repeat': !isLoaded,
