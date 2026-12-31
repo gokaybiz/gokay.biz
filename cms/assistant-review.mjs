@@ -1,6 +1,6 @@
 import { readField, reviewChanges } from './assistant-fields.mjs';
 import { button, element } from './assistant-ui.mjs';
-import { choiceEdits } from './choices.mjs';
+import { choiceEdits, hasPendingChoice } from './choices.mjs';
 
 const equal = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 const display = value => value == null || value === '' ? '(empty)' : typeof value === 'string' ? value : JSON.stringify(value);
@@ -55,14 +55,19 @@ export function createReviewer({ editor, current, notify }) {
       if (names.length) node.append(element('p', `New in Categories & Tags on save: ${names.join(', ')}`));
       node.append(status, actions);
       // A reordered list may have the same leaf text in a different item.
-      const root = /\.\d+\./.test(change.path) ? change.path.split('.')[0] : null;
-      return { ...change, field, node, actions, status, names, root, source: root && readField(snapshot, root), state: 'pending' };
+      const root = /^(.+?)\.\d+\./.exec(change.path)?.[1];
+      // Media descriptions are about a particular image, even when the
+      // protected image field itself isn't sent to the model.
+      const imageField = change.path === 'thumbnailAlt' ? 'thumbnail' : snapshot.collection === 'media' ? 'image' : null;
+      return { ...change, field, node, actions, status, names, root, source: root && readField(snapshot, root),
+        imageField, image: imageField && readField(snapshot, imageField), state: 'pending' };
     });
     const bulk = element('div', null, 'row');
     if (cards.length > 1) bulk.append(button('Apply all', () => apply(cards), 'primary'), button('Discard all', () => discard(cards)));
     group.append(bulk, ...cards.map(card => card.node));
 
     function conflict(card, draft) {
+      if (card.imageField && readField(draft, card.imageField) !== card.image) return 'image';
       if (card.root && !equal(readField(draft, card.root), card.source)) return 'structure';
       return equal(readField(draft, card.path), card.state === 'applied' ? card.value : card.before) ? '' : 'edited';
     }
@@ -80,10 +85,11 @@ export function createReviewer({ editor, current, notify }) {
         card.rendered = state;
         card.status.className = issue ? 'warn' : 'note';
         card.status.textContent = issue === 'structure' ? 'List changed. Request a fresh suggestion.'
+          : issue === 'image' ? 'Image changed. Request a fresh suggestion.'
           : issue ? 'You edited this field. Your changes are protected.' : applied ? 'Applied to draft · not saved' : '';
         const action = applied ? button('Undo', () => apply([card], true))
           : button(issue === 'edited' ? 'Apply anyway' : 'Apply', () => apply([card], false, true), 'primary');
-        action.disabled = saving || issue === 'structure' || (applied && !!issue);
+        action.disabled = saving || (!!issue && (applied || issue !== 'edited'));
         card.actions.replaceChildren(action);
         if (!applied) card.actions.append(button('Discard', () => discard([card])));
       }
@@ -110,7 +116,10 @@ export function createReviewer({ editor, current, notify }) {
       for (const card of items) {
         if (card.state !== (undo ? 'applied' : 'pending')) continue;
         const issue = conflict(card, draft);
-        if (issue === 'structure' || (issue && !individual)) continue;
+        if (issue && (issue !== 'edited' || !individual)) continue;
+        if (card.field.choices && hasPendingChoice(card.field.choices)) {
+          return notify(`Add or clear the unfinished name in ${card.label} before changing it.`, true);
+        }
         if (issue && !window.confirm(`Replace your newer edit to ${card.label}? Undo will restore that edit.`)) return;
         const before = readField(draft, card.path);
         if (!undo) card.restore = before ?? emptyValue(card.field);

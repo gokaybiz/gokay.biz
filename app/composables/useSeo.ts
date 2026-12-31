@@ -1,4 +1,5 @@
 import { useProfile } from "~/composables/useProfile";
+import { siteBaseUrl } from "../../shared/publication";
 import type {
   SeoData,
   SeoConfig,
@@ -462,7 +463,7 @@ export const useSeo = () => {
     defaultTitle: runtimeConfig.public.homeTitle,
     defaultDescription: runtimeConfig.public.homeDescription,
     titleTemplate: `%s | ${runtimeConfig.public.siteName}`,
-    siteUrl: String(runtimeConfig.public.siteUrl || profile.value?.website || defaults.siteUrl).replace(/\/$/, "") + runtimeConfig.app.baseURL.replace(/\/$/, ""),
+    siteUrl: siteBaseUrl(String(runtimeConfig.public.siteUrl || profile.value?.website || defaults.siteUrl), runtimeConfig.app.baseURL),
     ...(profile.value ? { author: { ...defaults.author, sameAs: [profile.value.github, profile.value.linkedin] } } : {}),
   };
 

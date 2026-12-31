@@ -85,11 +85,19 @@ export function registerAssistant(CMS, { scope, localPort, request, send }) {
     try { return JSON.parse(localStorage.getItem(prefix + name)) ?? fallback; }
     catch { return fallback; }
   }
-  function store(name, value) {
+  // All tabs share one checkout lock. A retention check, read/append and
+  // write must be indivisible with respect to opt-out and erasure.
+  async function updateStorage(change, failure = 'Browser storage is unavailable or full. Changes were not saved.') {
     try {
-      if (value === null) localStorage.removeItem(prefix + name);
-      else localStorage.setItem(prefix + name, JSON.stringify(value));
-    } catch { notify('Browser storage is unavailable or full. This chat may not be retained.', true); }
+      await navigator.locks.request(prefix + 'storage', change);
+      return true;
+    } catch {
+      notify(failure, true);
+      return false;
+    }
+  }
+  function store(name, value) {
+    localStorage.setItem(prefix + name, JSON.stringify(value));
   }
   const prefs = load('preferences', {});
   ui.provider.value = prefs.provider ?? 'ollama';
@@ -99,10 +107,17 @@ export function registerAssistant(CMS, { scope, localPort, request, send }) {
   ui.share.checked = prefs.share !== false;
   const models = new Map(Object.entries(prefs.models ?? {}));
   const providerName = () => ui.provider.selectedOptions[0].textContent;
+  // A new opt-in starts a new period. A late reply from before an erasure
+  // must not be stored even if another tab already switched retention back on.
+  function retentionId() {
+    const saved = load('preferences', {});
+    return saved.remember === true ? saved.retentionId || 'legacy' : null;
+  }
   function preferences() {
     models.set(ui.provider.value, ui.model.value.trim());
-    store('preferences', { provider: ui.provider.value, models: Object.fromEntries(models),
-      instructions: ui.instructions.value, remember: ui.remember.checked, share: ui.share.checked });
+    const settings = { provider: ui.provider.value, models: Object.fromEntries(models),
+      instructions: ui.instructions.value, share: ui.share.checked };
+    void updateStorage(() => store('preferences', { ...load('preferences', {}), ...settings }));
     describeDestination();
   }
   function describeDestination() {
@@ -162,18 +177,45 @@ export function registerAssistant(CMS, { scope, localPort, request, send }) {
   ui.model.onchange = ui.instructions.onchange = preferences;
   ui.share.onchange = () => { preferences(); switchChat(); };
   ui.web.onchange = () => { ui.research.hidden = !ui.web.checked; };
-  ui.remember.onchange = () => {
-    preferences();
-    if (ui.remember.checked) remember(thread);
-    else notify('New messages will not be stored. Use Erase saved chats to delete existing history.');
-  };
+  async function setRetention(enabled, erase = false) {
+    ui.remember.checked = enabled;
+    ui.remember.disabled = ui.erase.disabled = true;
+    const updated = await updateStorage(() => {
+      // Only change the saved retention fields. Opt-out shrinks the record
+      // even when a longer, unsaved writing preference would exceed quota.
+      const saved = load('preferences', {});
+      if (enabled) {
+        saved.remember = true;
+        saved.retentionId = crypto.randomUUID();
+      } else {
+        delete saved.remember;
+        delete saved.retentionId;
+      }
+      store('preferences', saved);
+      if (erase) {
+        for (const key of Object.keys(localStorage)) if (key.startsWith(prefix + 'chat:')) localStorage.removeItem(key);
+      }
+    }, erase ? 'Could not confirm erasure and opt-out. Check browser storage and try again.'
+      : 'Could not save your history preference. Check browser storage and try again.');
+    ui.remember.disabled = ui.erase.disabled = false;
+    if (!updated) { ui.remember.checked = false; return; }
+    ui.remember.checked = !!retentionId();
+    if (ui.remember.checked) switchChat();
+    else notify(erase ? 'Deleted saved conversations. Open chats remain in this tab until you leave the entry.'
+      : 'New messages will not be stored. Use Erase saved chats to delete existing history.');
+  }
+  ui.remember.onchange = () => setRetention(ui.remember.checked);
+  window.addEventListener('storage', event => {
+    if (event.key !== null && event.key !== prefix + 'preferences') return;
+    const enabled = !!retentionId();
+    if (enabled === ui.remember.checked) return;
+    ui.remember.checked = enabled;
+    if (enabled && thread && !ui.panel.hidden) switchChat();
+  });
   ui.forget.onclick = () => { ui.key.value = ui.searchKey.value = ''; notify('Keys cleared from this tab.'); };
   ui.erase.onclick = () => {
     if (!window.confirm('Delete all saved assistant conversations for this checkout? This will not change your entries.')) return;
-    for (const key of Object.keys(localStorage)) if (key.startsWith(prefix + 'chat:')) localStorage.removeItem(key);
-    ui.remember.checked = false;
-    preferences();
-    notify('Deleted saved conversations. Open chats remain in this tab until you leave the entry.');
+    void setRetention(false, true);
   };
 
   function settings(visible) {
@@ -189,7 +231,7 @@ export function registerAssistant(CMS, { scope, localPort, request, send }) {
     ui.open.setAttribute('aria-expanded', String(visible));
     ui.panel.hidden = !visible;
     if (visible) {
-      if (!thread) switchChat();
+      switchChat();
       settings(false);
       scrollToEnd();
     } else { discovery?.abort(); ui.open.focus(); }
@@ -211,6 +253,17 @@ export function registerAssistant(CMS, { scope, localPort, request, send }) {
     const composing = !!ui.message.value.trim();
     for (const shortcut of ui.prompts.children) shortcut.disabled = composing;
   }
+  function refreshPrompts(draft) {
+    ui.prompts.replaceChildren();
+    const fields = ui.share.checked ? describeEntry(draft).fields : [];
+    const prompts = fields.length ? [...entryPrompts, ...generalPrompts] : generalPrompts;
+    for (const [label, prompt, ...required] of prompts) {
+      if (required.every(path => fields.some(field => field.path === path))) {
+        ui.prompts.append(button(label, () => fillPrompt(prompt)));
+      }
+    }
+    updatePrompts();
+  }
   ui.message.oninput = updatePrompts;
   function fillPrompt(prompt) {
     if (!ui.message.value.trim()) ui.message.value = prompt;
@@ -226,10 +279,24 @@ export function registerAssistant(CMS, { scope, localPort, request, send }) {
     return { node, body };
   }
   function chatID() { return `${ui.provider.value}:${ui.share.checked ? 'draft' : 'private'}`; }
-  function remember(chat, path = current()?.path) {
-    if (!ui.remember.checked || !path || !chat) return;
-    const history = chat.messages.map(({ role, content, sources }) => ({ role, content, sources }));
-    store(`chat:${path}:${chat.id}`, history);
+  function savedHistory(chat, path = current()?.path) {
+    if (!path || !chat) return [];
+    const saved = load(`chat:${path}:${chat.id}`, []);
+    return Array.isArray(saved) ? saved.slice(-30)
+      .filter(m => ['user', 'assistant'].includes(m?.role) && typeof m.content === 'string')
+      .map(({ role, content, sources }) => ({ role, content, sources })) : [];
+  }
+  function remember(chat, path, messages) {
+    // Append only the new turns to the latest history on disk. A stale tab
+    // must never rewrite its in-memory copy of an erased conversation.
+    if (!path || !ui.remember.checked || !messages.some(message => message.retentionId)) return;
+    return updateStorage(() => {
+      const id = retentionId();
+      if (!id) return;
+      const additions = messages.filter(message => message.retentionId === id)
+        .map(({ role, content, sources }) => ({ role, content, sources }));
+      if (additions.length) store(`chat:${path}:${chat.id}`, recent([...savedHistory(chat, path), ...additions]));
+    });
   }
   function switchChat() {
     const draft = current();
@@ -238,34 +305,24 @@ export function registerAssistant(CMS, { scope, localPort, request, send }) {
     ui.guidance.hidden = !rules.length;
     ui.rules.replaceChildren(...rules.map(rule => element('p', rule)));
     const id = chatID();
-    if (!chats.has(id)) {
-      const saved = ui.remember.checked && draft.path && !draft.newRecord ? load(`chat:${draft.path}:${id}`, []) : [];
-      const messages = Array.isArray(saved) ? saved.slice(-30)
-        .filter(m => ['user', 'assistant'].includes(m?.role) && typeof m.content === 'string')
-        .map(({ role, content, sources }) => ({ role, content, sources })) : [];
-      const chat = { id, messages, node: element('div') };
-      for (const message of messages) renderSources(putMessage(chat, message.role, message.content).node, message.sources);
-      chats.set(id, chat);
-    }
+    if (!chats.has(id)) chats.set(id, { id, messages: [], node: element('div') });
     thread = chats.get(id);
+    // Restoring is read-only. Never displace live messages, review cards or an in-flight reply.
+    if (!thread.node.childElementCount && draft.path && !draft.newRecord && retentionId()) {
+      thread.messages = savedHistory(thread, draft.path);
+      for (const message of thread.messages) renderSources(putMessage(thread, message.role, message.content).node, message.sources);
+    }
     ui.messages.replaceChildren(thread.node);
     ui.welcome.hidden = !!thread.node.childElementCount;
-    ui.prompts.replaceChildren();
-    const fields = ui.share.checked ? describeEntry(draft).fields : [];
-    const prompts = fields.length ? [...entryPrompts, ...generalPrompts] : generalPrompts;
-    for (const [label, prompt, ...required] of prompts) {
-      if (required.every(path => fields.some(field => field.path === path))) {
-        ui.prompts.append(button(label, () => fillPrompt(prompt)));
-      }
-    }
-    updatePrompts();
+    refreshPrompts(draft);
     notify();
     scrollToEnd();
   }
-  ui.clear.onclick = () => {
+  ui.clear.onclick = async () => {
     if (!thread || !window.confirm('Clear this chat and its review cards? Your form values will not change.')) return;
-    const path = current()?.path;
-    if (path) store(`chat:${path}:${thread.id}`, null);
+    const path = current()?.path, chat = thread;
+    if (path && !await updateStorage(() => localStorage.removeItem(`${prefix}chat:${path}:${chat.id}`))) return;
+    if (thread !== chat) return;
     reviewer.forget(thread.node);
     chats.delete(thread.id);
     clearExtras();
@@ -295,16 +352,16 @@ export function registerAssistant(CMS, { scope, localPort, request, send }) {
     ui.stop.hidden = !running;
     ui.send.hidden = !!running;
   }
-  async function attach(getFiles) {
+  async function attach(getFiles, source) {
     if (running || preparing) return;
     const target = thread;
     preparing = true;
     busy();
     try {
-      const selected = await getFiles();
+      const selected = await getFiles(source);
       if (files.length + selected.length > 10) throw new Error('Attach at most ten files.');
       const incoming = [];
-      for (const file of selected) incoming.push(await attachment(file));
+      for (const file of selected) incoming.push({ ...await attachment(file), source });
       if (thread !== target) return;
       const next = [...files, ...incoming];
       if (JSON.stringify(next).length > 13 * 1024 * 1024) throw new Error('Attachments too large. Remove a file and try again.');
@@ -320,13 +377,12 @@ export function registerAssistant(CMS, { scope, localPort, request, send }) {
     ui.picker.value = '';
     if (selected.length) void attach(() => selected);
   };
-  ui.picture.onclick = () => attach(async () => {
-    const path = picturePath(current());
+  ui.picture.onclick = () => attach(async path => {
     if (!path) throw new Error('Choose a saved local image first.');
     const { data } = await request('read', { path: `public${path}` });
     const type = 'image/' + path.split('.').pop().toLowerCase().replace(/^jpg$/, 'jpeg');
     return [new File([Uint8Array.fromBase64(data)], path.split('/').pop(), { type })];
-  });
+  }, picturePath(current()));
   ui.panel.ondragover = event => event.preventDefault();
   ui.panel.ondrop = event => {
     event.preventDefault();
@@ -345,6 +401,9 @@ export function registerAssistant(CMS, { scope, localPort, request, send }) {
   async function submit() {
     const draft = current(), prompt = ui.message.value.trim();
     if (!draft || !thread || running || saving || preparing || !prompt) return;
+    if (files.some(file => file.source && file.source !== picturePath(draft))) {
+      return notify('Image changed. Remove the old attachment and attach the current image.', true);
+    }
     const provider = ui.provider.value, model = ui.model.value.trim();
     if (!model || (!localProviders.has(provider) && !ui.key.value.trim())) {
       settings(true);
@@ -365,13 +424,14 @@ export function registerAssistant(CMS, { scope, localPort, request, send }) {
     const { signal } = controller;
     const chat = thread;
     const shared = ui.share.checked;
+    const retention = ui.remember.checked ? retentionId() : null;
     const user = { role: 'user', content: prompt };
     // Keep eligible proposals in this conversation for follow-ups like
     // “make that title shorter”, but never restore them from browser storage.
     const history = chat.messages.map(({ role, content, proposal }) => ({ role, content: proposal || content }));
     const input = {
       provider, model, key: ui.key.value.trim(), instructions: ui.instructions.value.trim(),
-      messages: recent([...history, user]), attachments: files,
+      messages: recent([...history, user]), attachments: files.map(({ name, type, data }) => ({ name, type, data })),
     };
     if (ui.web.checked) input.search = { query: ui.query.value.trim(), key: ui.searchKey.value.trim() };
     const question = putMessage(chat, 'user', prompt);
@@ -422,9 +482,10 @@ export function registerAssistant(CMS, { scope, localPort, request, send }) {
         const edits = reviewer.review(answer.node, input.entry, draft, reply.patches);
         if (edits?.length) message.proposal = reply.text + '\nProposed edits: ' + JSON.stringify(edits);
       } else if (reply.patches) notify('No changes available: This entry was off.');
-      chat.messages = recent([...chat.messages, user, message]);
-      remember(chat);
+      const turn = [user, message].map(item => ({ ...item, retentionId: retention }));
+      chat.messages = recent([...chat.messages, ...turn]);
       answer.node.scrollIntoView({ block: 'nearest' });
+      if (!draft.newRecord) await remember(chat, draft.path, turn);
     } catch (error) {
       if (thread !== chat || running !== controller) return;
       const message = signal.aborted ? 'Stopped. No edits proposed.' : error.message;
@@ -467,6 +528,7 @@ export function registerAssistant(CMS, { scope, localPort, request, send }) {
     ui.entry.textContent = draft.data.title || draft.data.name || draft.slug || `New ${draft.collectionLabel}`;
     ui.picture.hidden = !picturePath(draft);
     ui.picture.textContent = draft.collection === 'media' ? 'Attach image' : 'Attach thumbnail';
+    if (thread && !ui.panel.hidden && !ui.welcome.hidden) refreshPrompts(draft);
     reviewer.refresh(draft);
   }
   editor.onEditorChange(changed);
@@ -491,7 +553,7 @@ export function registerAssistant(CMS, { scope, localPort, request, send }) {
       if (!savingEntry || savingEntry !== identity) return;
       running?.abort();
       reviewer.clear();
-      if (current()?.newRecord) for (const chat of chats.values()) remember(chat, path);
+      if (current()?.newRecord) for (const chat of chats.values()) remember(chat, path, chat.messages);
     },
   };
 }

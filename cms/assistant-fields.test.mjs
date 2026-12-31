@@ -57,6 +57,19 @@ test('reviews valid edits, trims shared choice additions, and skips no-ops', () 
   assert.deepEqual(result.changes.find(c => c.path === 'tags').choices, 'tags');
 });
 
+test('metadata prose is allowed, but active URL schemes remain ineligible', () => {
+  const entry = describeEntry(fixture);
+  const { changes } = reviewChanges(entry, [
+    { path: 'body', value: '![Metadata: camera settings](/icon.png)' },
+    { path: 'title', value: 'Metadata: camera settings' },
+    { path: 'thumbnailAlt', value: 'JavaScript: an introduction' },
+  ]);
+  assert.equal(changes.length, 3);
+  for (const value of ['[bad](data:text/html,hi)', '[bad][1]\n\n[1]: data:text/html,hi', 'javascript:alert(1)', '[bad](vbscript:run)', '[bad](javascript: alert(1))']) {
+    assert.equal(reviewChanges(entry, [{ path: 'body', value }]).rejected.length, 1);
+  }
+});
+
 test('rejects unknown, duplicate, unsafe, mistyped, required, and out-of-range edits', () => {
   const entry = describeEntry(fixture, { postCategories: ['Notes'], tags: ['old'] });
   const result = reviewChanges(entry, [

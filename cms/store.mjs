@@ -100,7 +100,12 @@ export function createStore(root) {
       catch (e) { if (e.code === 'ENOENT') return; throw e; }
       for (const entry of names) {
         const child = relative ? `${relative}/${entry.name}` : entry.name;
-        if (entry.isSymbolicLink()) continue;
+        if (entry.isSymbolicLink()) {
+          if (isTextPath(child) || ['content', 'content/blog', 'content/projects', 'content/pages', 'settings', 'settings/media'].includes(child)) {
+            throw err(400, 'Unsafe file');
+          }
+          continue;
+        }
         const candidate = isTextPath(child) || isUploadPath(child) || isPublicRasterPath(child);
         if (entry.isDirectory()) {
           if (['content', 'content/blog', 'content/projects', 'content/pages', 'settings', 'settings/media', 'public', 'public/uploads/posts'].includes(child)
@@ -110,7 +115,11 @@ export function createStore(root) {
             const { data } = await readFileChecked(absoluteRoot, child);
             if (isUploadPath(child) && !signatureOkay(child, data)) continue;
             found.push({ path: child, version: versionOf(data) });
-          } catch (e) { if (e.status !== 404) continue; }
+          } catch (e) {
+            // Text records participate in taxonomy and repository-wide scans. An
+            // unreadable eligible record makes those scans incomplete, so fail closed.
+            if (isTextPath(child)) throw e;
+          }
         }
       }
     };

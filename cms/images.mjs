@@ -26,11 +26,15 @@ async function picsum(page) {
     sourceUrl: url, url: `https://picsum.photos/id/${id}/960/640` }));
 }
 
+const attribution = ['title', 'creator', 'sourceUrl', 'credit', 'copyright', 'license'];
+
 export function registerImages(CMS, request) {
   CMS.registerFieldAction({
     id: 'library', label: 'Shared images & credits',
     isAvailable: ({ field, collection }) => ['thumbnail', 'body', 'gallery'].includes(field.name) || (collection === 'media' && field.name === 'image'),
     onClick(context) {
+      const opened = context.entry;
+      const sameEntry = entry => entry && entry.collection === opened.collection && entry.path === opened.path && entry.newRecord === opened.newRecord;
       const dialog = document.createElement('dialog');
       dialog.style.cssText = 'width:min(720px,94vw);max-height:85vh;padding:20px;border-radius:8px';
       const node = (tag, text, parent = dialog) => {
@@ -93,6 +97,10 @@ export function registerImages(CMS, request) {
           urls.push(url);
           const pick = button(`${row.path ? 'Local' : 'Import'}: ${row.title}`, async () => {
             const { field, entry, applyFieldPatch } = context;
+            if (!sameEntry(entry)) throw new Error('The open entry changed. Reopen the image picker.');
+            const fields = row.url ? ['image', ...attribution] : [field.name];
+            if (row.url && fields.some(key => entry.data[key]) &&
+                !window.confirm('Replace this image, title, source, credits, copyright and license? Missing attribution will be cleared.')) return;
             let alt;
             if (['gallery', 'body'].includes(field.name)) {
               alt = window.prompt('Image description (alt text)');
@@ -104,14 +112,20 @@ export function registerImages(CMS, request) {
               if (!ext) throw new Error('Unsupported image format');
               image = row.file ? `/uploads/posts/${entry.slug}/${field.name}/${row.file.name}` : `/uploads/${row.name}.${ext}`;
               await request('save', { path: `public${image}`, version: null, data: new Uint8Array(await blob.arrayBuffer()).toBase64() });
+              // A stock import or field upload may finish after the picker closed.
+              if (!dialog.open || current !== sequence) return;
+              const latest = CMS.editor.getCurrentEntry();
+              if (!sameEntry(latest) || fields.some(key => JSON.stringify(latest.data[key]) !== JSON.stringify(entry.data[key]))) {
+                throw new Error('This entry changed while the image was loading. Select the saved image again.');
+              }
             }
             const updates = { [field.name]: image };
             if (field.name === 'gallery') updates.gallery = [...(entry.data.gallery ?? []), { image, alt }];
             if (field.name === 'body') {
               updates.body = `${entry.data.body ?? ''}\n\n![${alt.replace(/[\[\]]/g, '')}](${image})\n`;
             }
-            if (row.url) for (const key of ['title','creator','sourceUrl','credit','license']) {
-              if (row[key] && !entry.data[key]) updates[key] = row[key];
+            if (row.url) for (const key of attribution) {
+              if (row[key] || entry.data[key]) updates[key] = row[key] || '';
             }
             const result = applyFieldPatch(Object.entries(updates).map(([path, value]) => ({ path, value })));
             if (result.rejected.length) throw new Error(result.rejected[0].reason);

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { useDayjs, useReadingTime, useSeo, useAsyncData, useRoute, useRouter } from "#imports";
 import { publicAsset } from "../../../shared/publication";
-import { computed } from "vue";
+import { computed, onMounted, ref } from "vue";
 import { useContentData } from "~/composables/useContentData";
 
 const base = useRuntimeConfig().app.baseURL;
@@ -37,11 +37,16 @@ setPageSeo({
 
 const { postsPage } = useContentData();
 
-//Pagination stuff
-const currentPage = computed(() => {
-    const page = Number(route.query.page) || 1;
-    return page > 0 ? page : 1;
+const requestedPage = computed(() => {
+    const page = Number(route.query.page);
+    return Number.isSafeInteger(page) && page > 0 ? page : 1;
 });
+// A static /blog document always contains page 1, even for ?page=2.
+// Hydrate its links and controls before applying the browser's query.
+const initialPage = useState("blog-initial-page", () => requestedPage.value);
+const hydrating = ref(import.meta.client && useNuxtApp().isHydrating);
+onMounted(() => { hydrating.value = false; });
+const currentPage = computed(() => hydrating.value ? initialPage.value : requestedPage.value);
 const postsPerPage = 2;
 
 const {
@@ -49,9 +54,8 @@ const {
     error,
     status,
 } = await useAsyncData(
-    "posts-page",
+    computed(() => `posts-page-${currentPage.value}`),
     (_nuxtApp, { signal }) => postsPage(currentPage.value, postsPerPage, signal),
-    { watch: [currentPage] },
 );
 const { data: archivePosts } = await useAsyncData(
     "posts-archive",
@@ -85,8 +89,8 @@ const prevPage = () => {
 };
 
 // Validate page number
-if (currentPage.value !== (Number(route.query.page) || 1)) {
-    await router.replace(`/blog?page=${currentPage.value}`);
+if (requestedPage.value !== (Number(route.query.page) || 1)) {
+    await router.replace(`/blog?page=${requestedPage.value}`);
 }
 </script>
 

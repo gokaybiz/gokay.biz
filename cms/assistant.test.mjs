@@ -15,7 +15,8 @@ const project = '#/collections/projects/entries/pixelator';
 async function open(t, url, path = post) {
   const browser = await chromium.launch();
   t.after(() => browser.close());
-  const page = await browser.newPage({ viewport: { width: 1360, height: 820 } });
+  const context = await browser.newContext({ viewport: { width: 1360, height: 820 } });
+  const page = await context.newPage();
   page.setDefaultTimeout(10000);
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
@@ -257,7 +258,139 @@ test('opt-in research, files, follow-ups and tab-only credentials stay scoped to
   assert.equal(await page.getByLabel('Firecrawl key for optional web search').inputValue(), '');
   page.once('dialog', dialog => dialog.accept());
   await button('Erase saved chats').click();
+  await page.getByText(/Deleted saved conversations/).waitFor();
   assert.equal(await page.evaluate(() => Object.keys(localStorage).some(k => k.startsWith('decap-assistant:') && k.includes(':chat:'))), false);
+});
+
+test('erasing a chat prevents another tab restoring old or late messages after re-enabling', { timeout: 60000 }, async t => {
+  const started = Promise.withResolvers(), delayed = Promise.withResolvers();
+  const { url } = await fixture(t, { fetchImpl: async (_, options) => {
+    const prompt = JSON.parse(options.body).messages.at(-1).content;
+    if (prompt === 'Late question') { started.resolve(); await delayed.promise; }
+    return new Response(completion('Answer: ' + prompt));
+  } });
+  const { page, send, button } = await open(t, url);
+  await send('Old private prompt');
+  await page.getByText('Answer: Old private prompt', { exact: true }).waitFor();
+  await button('Stop').waitFor({ state: 'hidden' });
+  const other = await page.context().newPage();
+  other.setDefaultTimeout(10000);
+  await other.route('**/*', route => route.request().url().startsWith(url) ? route.continue() : route.abort());
+  await other.goto(url + post);
+  await other.getByRole('button', { name: 'AI Assistant', exact: true }).click();
+  await other.getByText('Old private prompt', { exact: true }).waitFor();
+  const ask = async prompt => {
+    const input = other.getByRole('textbox', { name: 'Message', exact: true });
+    await input.fill(prompt);
+    await input.press('Enter');
+  };
+  const chats = () => page.evaluate(() => Object.entries(localStorage)
+    .filter(([key]) => key.includes(':chat:')).flatMap(([, value]) => JSON.parse(value).map(m => m.content)));
+  const synchronized = checked => other.waitForFunction(value =>
+    document.querySelector('#checkout-assistant').shadowRoot.querySelector('#remember').checked === value, checked);
+  await ask('Late question');
+  await started.promise;
+  t.after(() => delayed.resolve());
+  await button('Settings').click();
+  page.once('dialog', dialog => dialog.accept());
+  await button('Erase saved chats').click();
+  await synchronized(false);
+  assert.deepEqual(await chats(), []);
+  await page.getByLabel('Remember chats on this device').check();
+  await synchronized(true);
+  delayed.resolve();
+  await other.getByText('Answer: Late question', { exact: true }).waitFor();
+  assert.deepEqual(await chats(), []);
+  await ask('New question');
+  await other.getByText('Answer: New question', { exact: true }).waitFor();
+  await other.getByRole('button', { name: 'Stop', exact: true }).waitFor({ state: 'hidden' });
+  assert.deepEqual(await chats(), ['New question', 'Answer: New question']);
+
+  // Hold the real storage lock while both tabs queue writes. Erasure must
+  // exclude both a previously queued save and any later preference update.
+  const lock = await page.evaluate(() => new Promise(resolve => {
+    const key = Object.keys(localStorage).find(key => key.endsWith(':preferences')).replace(/preferences$/, 'storage');
+    void navigator.locks.request(key, () => new Promise(release => {
+      window.releaseStorage = release;
+      resolve(key);
+    }));
+  }));
+  const pending = count => page.waitForFunction(async ({ lock, count }) =>
+    (await navigator.locks.query()).pending.filter(item => item.name === lock).length >= count, { lock, count });
+  await ask('Queued question');
+  await other.getByText('Answer: Queued question', { exact: true }).waitFor();
+  await pending(1);
+  page.once('dialog', dialog => dialog.accept());
+  await button('Erase saved chats').click();
+  await pending(2);
+  await page.evaluate(() => window.releaseStorage());
+  await page.getByText(/Deleted saved conversations/).waitFor();
+  await synchronized(false);
+  await other.getByRole('button', { name: 'Settings', exact: true }).click();
+  await other.getByLabel('Provider', { exact: true }).selectOption('ollama');
+  await other.getByRole('button', { name: 'Back to chat' }).click();
+  await other.evaluate(key => navigator.locks.request(key, () => {}), lock);
+  assert.deepEqual(await chats(), []);
+  assert.equal(await page.getByLabel('Remember chats on this device').isChecked(), false);
+});
+
+test('erasure persists opt-out even at quota and never claims success when storage is blocked', { timeout: 45000 }, async t => {
+  const { url } = await fixture(t, { fetchImpl: async () => new Response(completion('Saved reply.')) });
+  const { page, send, button, text } = await open(t, url);
+  await send('Retained');
+  await button('Stop').waitFor({ state: 'hidden' });
+  await button('Settings').click();
+  await page.evaluate(() => {
+    const set = Storage.prototype.setItem;
+    window.storageBlocked = true;
+    Storage.prototype.setItem = function (key, value) {
+      if (key.endsWith(':preferences') && (window.storageBlocked || value.length > this.getItem(key).length)) {
+        throw new DOMException('Full', 'QuotaExceededError');
+      }
+      return set.call(this, key, value);
+    };
+  });
+  const erase = async () => {
+    page.once('dialog', dialog => dialog.accept());
+    await button('Erase saved chats').click();
+  };
+  await erase();
+  await page.getByText(/Could not confirm erasure/).waitFor();
+  assert.equal(await page.evaluate(() => Object.keys(localStorage).some(key => key.includes(':chat:'))), true);
+  await page.evaluate(() => { window.storageBlocked = false; });
+  await text('Writing instructions').fill('x'.repeat(3000));
+  await erase();
+  await page.getByText(/Deleted saved conversations/).waitFor();
+  await button('Back to chat').click();
+  await page.reload();
+  await button('AI Assistant').click();
+  await button('Settings').click();
+  assert.equal(await page.getByLabel('Remember chats on this device').isChecked(), false);
+  assert.equal(await page.evaluate(() => Object.keys(localStorage).some(key => key.includes(':chat:'))), false);
+});
+
+test('enabling retention after reload restores saved history without erasing it', { timeout: 45000 }, async t => {
+  const { url } = await fixture(t, { fetchImpl: async () => new Response(completion('Saved reply.')) });
+  const { page, button, text } = await open(t, url);
+  const message = text('Message');
+  await message.fill('Saved before reload');
+  await message.press('Enter');
+  await page.getByText('Saved reply.', { exact: true }).waitFor();
+  await button('Stop').waitFor({ state: 'hidden' });
+  const savedKey = await page.evaluate(() => Object.keys(localStorage).find(key => key.includes(':chat:')));
+  assert.ok(savedKey);
+  const savedBefore = await page.evaluate(key => localStorage.getItem(key), savedKey);
+  await button('Settings').click();
+  await page.getByLabel('Remember chats on this device').uncheck();
+  await page.getByText(/New messages will not be stored/).waitFor();
+  await page.reload();
+  await button('AI Assistant').click();
+  await button('Settings').click();
+  await page.getByLabel('Remember chats on this device').check();
+  assert.equal(await page.evaluate(key => localStorage.getItem(key), savedKey), savedBefore);
+  await button('Back to chat').click();
+  await page.getByText('Saved before reload', { exact: true }).waitFor();
+  assert.equal(await page.evaluate(() => Object.keys(localStorage).some(key => /api-key|credential/i.test(key))), false);
 });
 
 test('starter prompts respect sharing and unsent text, and send only on request', { timeout: 45000 }, async t => {
@@ -289,6 +422,13 @@ test('starter prompts respect sharing and unsent text, and send only on request'
     assert.equal(await button('Suggest tags').isDisabled(), true);
   }
   assert.equal(calls.length, 0);
+  await text('Description').fill('x'.repeat(20001));
+  await button('SEO description').waitFor({ state: 'detached' });
+  assert.equal(await message.inputValue(), 'Summarize this entry.');
+  assert.equal(calls.length, 0);
+  await text('Description').fill('Short again');
+  await button('SEO description').waitFor();
+  assert.equal(await button('SEO description').isDisabled(), true);
   await button('Send').click();
   await page.getByText('A brief summary.', { exact: true }).waitFor();
   assert.equal(calls.length, 1);
@@ -338,7 +478,7 @@ test('local discovery, field prompts and recoverable failures never trigger unso
   assert.equal(await button('Undo').isDisabled(), true);
   page.once('dialog', dialog => dialog.accept());
   await button('Clear chat').click();
-  assert.equal(await button('Undo').count(), 0);
+  await button('Undo').waitFor({ state: 'detached' });
   assert.equal(await text('Description').inputValue(), 'Edited by hand');
   assert.equal(calls.length, 4);
 });
@@ -394,6 +534,68 @@ gallery:
   assert.equal(fields.thumbnailAlt, 'Improved description');
   assert.equal(fields.gallery[0].caption, 'Right');
   assert.equal(fields.gallery[0].alt, 'Same');
+});
+
+test('a replaced thumbnail invalidates its alt text and unfinished choice input survives Apply and Undo', { timeout: 60000 }, async t => {
+  const { root, url } = await fixture(t, { fetchImpl: async () => new Response(completion('Descriptions and tags', [
+    { path: 'thumbnailAlt', value: 'Description of the old image' },
+    { path: 'tags', value: ['typescript', 'netlify'] },
+  ])) });
+  const path = join(root, 'content/blog/netlify-functions.md');
+  await writeFile(path, (await readFile(path, 'utf8')).replace(/^---\n/, '---\nthumbnail: /icon.png\nthumbnailAlt: Existing caption\n'));
+  const { page, button, text, send, card } = await open(t, url);
+  await button('Attach thumbnail').click();
+  await button('Remove attachment icon.png').waitFor();
+  await send('Review the thumbnail and tags');
+  await button('Apply all').waitFor();
+  await button('Attach thumbnail').click();
+  await button('Remove attachment icon.png').waitFor();
+  await button('Shared images & credits').first().click();
+  await page.getByRole('button', { name: /Local: og-image\.png/ }).click();
+  await page.getByText('Image changed. Request a fresh suggestion.').waitFor();
+  assert.equal(await card('Thumbnail alt text').getByRole('button', { name: 'Apply' }).isDisabled(), true);
+  await send('Another review');
+  await page.getByText(/Remove the old attachment/).waitFor();
+  assert.equal(await text('Message').inputValue(), 'Another review');
+  await button('Remove attachment icon.png').click();
+  await text('New tag').fill('Still typing');
+  await button('Apply all').click();
+  await page.getByText(/Add or clear the unfinished name/).waitFor();
+  assert.equal(await text('New tag').inputValue(), 'Still typing');
+  assert.equal(await button('Undo').count(), 0);
+  await text('New tag').fill('');
+  await button('Apply all').click();
+  await button('Undo').waitFor();
+  const data = await page.evaluate(() => window.CMS.editor.getCurrentEntry().data);
+  assert.equal(data.thumbnail, '/og-image.png');
+  assert.equal(data.thumbnailAlt, 'Existing caption');
+  assert.deepEqual(data.tags, ['typescript', 'netlify']);
+  await text('New tag').fill('Another tag');
+  await button('Undo').click();
+  await page.getByText(/Add or clear the unfinished name/).waitFor();
+  assert.equal(await text('New tag').inputValue(), 'Another tag');
+  await text('New tag').fill('');
+  await button('Undo').click();
+  assert.equal(await button('Undo').count(), 0);
+});
+
+test('changing a résumé section label does not invalidate the separate experience list', { timeout: 45000 }, async t => {
+  const { url } = await fixture(t, { fetchImpl: async () => new Response(completion('Labels', [
+    { path: 'cv.sections.experience', value: 'Employment history' },
+    { path: 'cv.experience.0.title', value: 'Updated role' },
+  ])) });
+  const { page, send, button } = await open(t, url, '#/collections/pages/entries/cv');
+  const current = () => page.evaluate(() => window.CMS.editor.getCurrentEntry().data.cv);
+  const original = await current();
+  await send('Change both labels');
+  await button('Apply all').waitFor();
+  await button('Apply').first().click();
+  assert.deepEqual((await current()).experience, original.experience);
+  await button('Apply').click();
+  assert.equal((await current()).experience[0].title, 'Updated role');
+  await button('Undo').first().click();
+  await button('Undo').click();
+  assert.deepEqual(await current(), original);
 });
 
 test('a disabled assistant leaves the editor fully usable without an AI service', { timeout: 45000 }, async t => {

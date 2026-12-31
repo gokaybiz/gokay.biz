@@ -71,7 +71,8 @@ export function registerChoices(CMS, request) {
     getInitialState() { return { name: '' }; },
     componentDidMount() {
       this.key = this.props.field.get('name');
-      this.original = asArray(this.props.value);
+      this.rows = asArray(this.props.value).map(name => ({ original: name }));
+      this.removals = new Set();
       controls.set(this.key, this);
     },
     componentWillUnmount() { controls.delete(this.key); },
@@ -85,29 +86,43 @@ export function registerChoices(CMS, request) {
           h('input', { style: inputStyle, 'aria-label': `Edit ${label} ${i + 1}`, value: name,
             onChange: e => change(list.with(i, e.target.value)) }),
           h('button', { type: 'button', style: buttonStyle, 'aria-label': `Remove ${label} ${name}`, onClick: () => {
-            this.original = this.original.toSpliced(i, 1);
+            const row = this.rows[i];
+            if (row?.original) this.removals.add(row.original);
+            this.rows = this.rows.toSpliced(i, 1);
             change(list.toSpliced(i, 1));
           } }, 'Remove'))),
-        addRow(this, label, name => change([...list, name])));
+        addRow(this, label, name => {
+          this.rows = [...this.rows, { original: null }];
+          change([...list, name]);
+        }));
     },
   }));
 }
 
 export function choiceEdits(approved = {}) {
-  const additions = { ...approved }, renames = {};
+  const additions = { ...approved }, renames = {}, removals = {};
   for (const [key, control] of controls) {
     if (control.additions) additions[key] = [...new Set([...(approved[key] ?? []), ...control.additions])];
-    if (control.original) {
+    if (control.rows) {
       const list = asArray(control.props.value);
-      renames[key] = control.original.flatMap((name, i) => name && name !== list[i] ? [[name, list[i]]] : []);
+      renames[key] = control.rows.flatMap(({ original }, i) => original && original !== list[i] ? [[original, list[i]]] : []);
+      removals[key] = [...control.removals];
     }
   }
-  return { additions, renames };
+  return { additions, renames, removals };
+}
+
+export function hasPendingChoice(key) {
+  const control = controls.get(key);
+  return Boolean(control && typeof control.state?.name === 'string' && control.state.name.trim());
 }
 
 export function refreshChoices(savedHere) {
   for (const control of controls.values()) {
-    if (savedHere && control.original) control.original = asArray(control.props.value);
+    if (savedHere && control.rows) {
+      control.rows = asArray(control.props.value).map(name => ({ original: name }));
+      control.removals.clear();
+    }
     if (savedHere) control.additions?.clear();
     control.load?.();
   }

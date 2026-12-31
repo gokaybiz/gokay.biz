@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFile, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { chromium } from 'playwright';
 import { completion, fixture, save, submit } from './test-helpers.mjs';
@@ -34,30 +34,84 @@ test('stock imports are explicit, local and attributed; offline failures leave e
   page.setDefaultTimeout(10000);
   const png = await readFile(join(root, 'public/icon.png'));
   const cors = { 'access-control-allow-origin': '*' };
+  let commonsResults = 0;
   await page.route('**/*', route => {
     const target = new URL(route.request().url());
     if (target.href.startsWith(url)) return route.continue();
-    if (target.hostname === 'commons.wikimedia.org') return route.fulfill({ headers: cors, json: { query: { pages: { one: {
-      title: 'File:Mock forest', pageid: 42, imageinfo: [{ thumburl: 'https://upload.wikimedia.org/tree.png',
-        descriptionurl: 'https://commons.wikimedia.org/wiki/File:Tree.png', extmetadata: { Artist: { value: '<b>Artist</b>' }, LicenseShortName: { value: 'CC BY' } } }],
-    } } } } });
+    if (target.hostname === 'commons.wikimedia.org') {
+      commonsResults++;
+      const pageid = commonsResults === 1 ? 42 : 43;
+      const replacement = commonsResults > 1;
+      return route.fulfill({ headers: cors, json: { query: { pages: { one: {
+        title: `File:Mock ${replacement ? 'replacement' : 'forest'}`, pageid, imageinfo: [{ thumburl: 'https://upload.wikimedia.org/tree.png',
+          descriptionurl: `https://commons.wikimedia.org/wiki/File:Tree-${pageid}.png`,
+          extmetadata: replacement ? {} : { Artist: { value: '<b>Artist</b>' }, Credit: { value: 'Original credit' }, LicenseShortName: { value: 'CC BY' } } }],
+      } } } } });
+    }
     if (target.hostname === 'upload.wikimedia.org') return route.fulfill({ headers: cors, contentType: 'image/png', body: png });
     return route.abort();
   });
   await page.goto(url + '#/collections/media/new');
   const button = name => page.getByRole('button', { name, exact: true });
   await button('Shared images & credits').click();
+  await page.getByRole('button', { name: /Local: icon.png/ }).waitFor();
   await button('Lorem Picsum').click();
   await page.getByText('Failed to fetch').waitFor();
   await button('Wikimedia Commons').click();
   await page.getByRole('button', { name: /Import: Mock forest/ }).click();
+  await page.locator('dialog').waitFor({ state: 'hidden' });
   await page.getByRole('textbox', { name: /Alt text/ }).fill('Pine tree');
+  await page.getByRole('textbox', { name: /Copyright/ }).fill('Original copyright');
+  await page.waitForFunction(() => window.CMS.editor.getCurrentEntry().data.copyright === 'Original copyright');
   await save(page);
   const record = parseEntry('mock-forest.yml', await readFile(join(root, 'settings/media/mock-forest.yml'), 'utf8'));
   assert.equal(record.fields.creator, 'Artist');
+  assert.equal(record.fields.credit, 'Original credit');
+  assert.equal(record.fields.copyright, 'Original copyright');
   assert.equal(record.fields.license, 'CC BY');
   assert.equal(record.fields.image, '/uploads/commons-42.png');
   assert.deepEqual(await readFile(join(root, 'public/uploads/commons-42.png')), png);
+
+  const savedBeforeCancel = await readFile(join(root, 'settings/media/mock-forest.yml'), 'utf8');
+  await page.goto(url + '#/collections/media/entries/mock-forest');
+  await button('Shared images & credits').click();
+  await page.getByRole('button', { name: /Local: icon.png/ }).waitFor();
+  await button('Wikimedia Commons').click();
+  let confirmation = '';
+  page.once('dialog', dialog => { confirmation = dialog.message(); dialog.dismiss(); });
+  await page.getByRole('button', { name: /Import: Mock replacement/ }).click();
+  assert.match(confirmation, /Replace this image.*copyright.*license.*cleared/);
+  assert.equal(await readFile(join(root, 'settings/media/mock-forest.yml'), 'utf8'), savedBeforeCancel);
+  assert.deepEqual(await readFile(join(root, 'public/uploads/commons-42.png')), png);
+  await assert.rejects(readFile(join(root, 'public/uploads/commons-43.png')), { code: 'ENOENT' });
+  page.once('dialog', dialog => dialog.accept());
+  await page.getByRole('button', { name: /Import: Mock replacement/ }).click();
+  await page.locator('dialog').waitFor({ state: 'hidden' });
+  await save(page);
+  const replaced = parseEntry('mock-forest.yml', await readFile(join(root, 'settings/media/mock-forest.yml'), 'utf8'));
+  assert.equal(replaced.fields.image, '/uploads/commons-43.png');
+  assert.equal(replaced.fields.title, 'Mock replacement');
+  assert.equal(replaced.fields.copyright, undefined);
+  assert.equal(replaced.fields.creator, undefined);
+  assert.equal(replaced.fields.credit, undefined);
+  assert.equal(replaced.fields.license, undefined);
+  assert.equal(replaced.fields.sourceUrl, 'https://commons.wikimedia.org/wiki/File:Tree-43.png');
+  assert.deepEqual(await readFile(join(root, 'public/uploads/commons-43.png')), png);
+});
+
+test('image catalog merges search tags across media records', async t => {
+  const { root, url } = await fixture(t);
+  await mkdir(join(root, 'settings/media'), { recursive: true });
+  await writeFile(join(root, 'settings/media/alpha.yml'), 'title: Alpha\nimage: /icon.png\ntags: [alpha]\n');
+  await writeFile(join(root, 'settings/media/zulu.yml'), 'title: Zulu\nimage: /icon.png\ntags: [zulu, alpha]\n');
+  const token = (await (await fetch(url)).text()).match(/checkoutSession="(\w+)"/)[1];
+  const response = await fetch(url + 'files', {
+    method: 'POST', headers: { origin: url.slice(0, -1), authorization: `Bearer ${token}`, 'content-type': 'application/json' },
+    body: JSON.stringify({ op: 'images' }),
+  });
+  assert.equal(response.status, 200);
+  const images = await response.json();
+  assert.deepEqual(images.find(image => image.path === 'public/icon.png').tags, ['alpha', 'zulu']);
 });
 
 test('taxonomy changes populate project selectors; stale tabs cannot overwrite another author', { timeout: 90000 }, async t => {
@@ -174,6 +228,51 @@ async function confirmAndWait(page, affectedPath) {
   await page.getByText('Entry saved', { exact: true }).waitFor();
 }
 
+test('a whitespace-only Markdown change survives save and a fresh editor load', { timeout: 45000 }, async t => {
+  const { root, url } = await fixture(t);
+  const file = join(root, 'content/blog/indent.md');
+  await writeFile(file, '---\ntitle: Indent\ndescription: Code sample\npublication: draft\n---\nExample\n');
+  const browser = await chromium.launch();
+  t.after(() => browser.close());
+  const page = await browser.newPage();
+  page.setDefaultTimeout(10000);
+  await page.goto(url + '#/collections/posts/entries/indent');
+  await page.locator('[data-slate-editor]').getByText('Example', { exact: true }).click();
+  await page.keyboard.press('Home');
+  await page.waitForFunction(() => {
+    const caret = window.getSelection();
+    return caret?.isCollapsed && caret.anchorOffset === 0 && caret.anchorNode?.textContent === 'Example';
+  });
+  await page.keyboard.insertText('    ');
+  await page.waitForFunction(() => window.CMS.editor.getCurrentEntry().data.body === '    Example\n');
+  await save(page);
+  assert.equal(parseEntry(file, await readFile(file, 'utf8')).body, '    Example\n');
+  await page.reload();
+  await page.locator('[data-slate-editor]').waitFor();
+  assert.equal(await page.evaluate(() => window.CMS.editor.getCurrentEntry().data.body), '    Example\n');
+});
+
+test('reusing a removed project category name still requires confirmation and a replacement', { timeout: 45000 }, async t => {
+  const { root, url } = await fixture(t);
+  const browser = await chromium.launch();
+  t.after(() => browser.close());
+  const page = await browser.newPage();
+  page.setDefaultTimeout(10000);
+  const read = async path => parseEntry(path, await readFile(join(root, path), 'utf8')).fields;
+  await page.goto(url + '#/collections/settings/entries/taxonomy');
+  await page.getByRole('button', { name: 'Remove project category Research' }).click();
+  await page.getByRole('textbox', { name: 'Edit project category 1' }).fill('Research');
+  await submit(page);
+  const dialog = page.getByRole('dialog');
+  await dialog.getByText(/Research.*3 entries/).waitFor();
+  assert.deepEqual((await read('settings/taxonomy.yml')).projectCategories, ['Tools', 'Research', 'Web']);
+  assert.equal((await read('content/projects/pixelator.yml')).category, 'Tools');
+  await dialog.getByRole('combobox').selectOption({ label: 'Web' });
+  await confirmAndWait(page, 'content/projects/pixelator.yml');
+  assert.equal((await read('content/projects/pixelator.yml')).category, 'Research');
+  assert.equal((await read('content/projects/radphysbio.yml')).category, 'Web');
+});
+
 test('offline Decap: edit, save, reopen, create a draft with media and publish', { timeout: process.argv.includes('--site') ? 600000 : 90000 }, async t => {
   const { root, url } = await fixture(t, {
     fetchImpl: async () => new Response(completion('AssistantPrivateCanary', [
@@ -216,7 +315,7 @@ test('offline Decap: edit, save, reopen, create a draft with media and publish',
   await page.getByRole('button', { name: 'Choose selected' }).click();
   await text('Thumbnail alt text (optional)').fill('Example illustration');
   await page.locator('[data-slate-editor]').click();
-  await page.keyboard.insertText('## Draft heading\n\n![In the body](/uploads/example.png)');
+  await page.keyboard.insertText('## Draft heading\n\n    indented example\n\n![In the body](/uploads/example.png)');
   const button = name => page.getByRole('button', { name, exact: true });
   await button('AI Assistant').click();
   await button('Settings').click();
@@ -236,7 +335,7 @@ test('offline Decap: edit, save, reopen, create a draft with media and publish',
   assert.deepEqual(post.fields.related, ['netlify-functions']);
   assert.equal(post.fields.thumbnail, '/uploads/example.png');
   assert.deepEqual(await readFile(join(root, 'public/uploads/example.png')), buffer);
-  assert.match(post.body, /## Draft heading/);
+  assert.match(post.body, /## Draft heading\n\n    indented example/);
   await page.reload();
   await page.getByText('Testing Netlify Functions Locally', { exact: true }).first().waitFor();
   await page.getByText('Skärgård', { exact: true }).first().waitFor();

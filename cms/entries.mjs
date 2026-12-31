@@ -125,8 +125,23 @@ export async function validateRepository(store, replacements = new Map(), assets
     }
     const images = [f.image, f.thumbnail, ...(f.gallery ?? []).map(item => item.image)];
     const inspectLink = href => {
-      if (!href.startsWith('/')) return;
-      const route = href.split(/[?#]/)[0].replace(/\/$/, '');
+      if (!href || /^[?#]/.test(href)) return;
+      if (/^(?:javascript|vbscript|data)\s*:/i.test(href)) invalid(`Unsafe link in ${path}`);
+      if (/^[a-z][\w+.-]*:/i.test(href)) return;
+      // Nuxt Content rewrites relative Markdown filenames to routes. Resolve
+      // against the page visitors see, not content/pages or the checkout.
+      const base = path.startsWith('content/blog/') ? '/blog/' : '/';
+      // Match Nuxt Content's normaliseLink: bare http-prefixed names
+      // keep their extension. Use ./http-client.md for a local article.
+      const target = href.replace(/#.+$/, '');
+      const link = !target.startsWith('/') && !target.startsWith('http') && target.endsWith('.md')
+        ? target.slice(0, -3).replace(/(^|\/)index$/, '$1') : target;
+      let route;
+      try {
+        const url = new URL(link, 'https://local.invalid' + base);
+        if (url.origin === 'https://local.invalid') route = decodeURI(url.pathname).replace(/\/$/, '');
+      } catch { /* Report malformed URLs and escapes with their source entry. */ }
+      if (route === undefined) invalid(`Invalid local link in ${path}: ${href}`);
       if (['', '/about', '/blog', '/contact', '/cv', '/projects', '/songs', '/photos', '/blog/rss.xml'].includes(route)) return;
       if (route.startsWith('/blog/')) {
         const target = 'content' + route + '.md';
@@ -170,7 +185,9 @@ export async function prepareChange(store, path, version, raw) {
     if (widget === 'datetime' && was && Date.parse(was) === Date.parse(value)) continue;
     if (!isDeepStrictEqual(was, value)) doc.set(name, value);
   }
-  const body = before && before.body.trim() === next.body.trim() ? before.body : next.body;
+  // Leading spaces can turn a paragraph into code, and trailing spaces
+  // can be hard breaks. Persist the complete body submitted by the editor.
+  const { body } = next;
   if (body !== before?.body && !safeMarkdown(body)) invalid('Use Markdown rather than scripts, HTML or component bindings.');
   return { path, version, doc, fields: doc.toJS(), body, previous: before?.fields };
 }

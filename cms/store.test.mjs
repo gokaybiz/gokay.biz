@@ -27,6 +27,17 @@ test('approved text paths save, read, list and version-check against bytes', asy
   assert.equal((await store.read(first.path)).data.toString(), 'two');
 });
 
+test('list fails closed when an eligible text record is too large to scan', async (t) => {
+  const { root, store } = await fixture(t);
+  await mkdir(path.join(root, 'content/blog'), { recursive: true });
+  const eligible = path.join(root, 'content/blog/large.md');
+  await writeFile(eligible, Buffer.alloc(5 * 1024 * 1024 + 1, 0x78));
+  await assert.rejects(store.list(), status(400));
+  assert.equal((await readFile(eligible)).length, 5 * 1024 * 1024 + 1);
+  const saved = await store.save({ path: 'content/blog/ordinary.md', version: null, data: Buffer.from('small') });
+  assert.equal((await store.read(saved.path)).data.toString(), 'small');
+});
+
 test('unsafe paths, unsupported paths and malformed payloads are rejected', async (t) => {
   const { store } = await fixture(t);
   for (const value of ['../content/blog/a.md', 'content\\blog\\a.md', '/content/blog/a.md', 'content/blog/x.txt', 'settings/media/a.yml/..', 'public/.git/private.png', 'content/blog/.env.md', 'content/blog/index.txt', 'public/uploads/../../secret.png']) {
@@ -44,6 +55,7 @@ test('symlinks and hardlinks cannot be read or overwritten', async (t) => {
   await writeFile(outside, 'secret');
   await symlink(outside, path.join(root, 'content/blog/link.md'));
   await assert.rejects(store.read('content/blog/link.md'), status(400));
+  await assert.rejects(store.list(), status(400));
   await writeFile(path.join(root, 'content/blog/hard.md'), 'secret');
   await link(path.join(root, 'content/blog/hard.md'), path.join(root, 'alias'));
   await assert.rejects(store.read('content/blog/hard.md'), status(400));

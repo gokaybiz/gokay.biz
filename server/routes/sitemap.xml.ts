@@ -2,7 +2,8 @@ import { queryCollection } from "@nuxt/content/nitro";
 
 export default defineEventHandler(async (event) => {
   const root = await siteRoot(event);
-  const absolutePath = (path: string) => root + path;
+  const location = (path: string) => (root + path)
+    .replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
 
   // routes with their priorities and change frequencies
   const staticRoutes = [
@@ -37,7 +38,7 @@ export default defineEventHandler(async (event) => {
     for (const route of staticRoutes) {
       xml += `
   <url>
-    <loc>${absolutePath(route.path)}</loc>
+    <loc>${location(route.path)}</loc>
     <lastmod>${currentDate}</lastmod>
     <changefreq>${route.changefreq}</changefreq>
     <priority>${route.priority}</priority>
@@ -51,7 +52,7 @@ export default defineEventHandler(async (event) => {
 
       xml += `
   <url>
-    <loc>${absolutePath(post.path)}</loc>${lastmod}
+    <loc>${location(post.path)}</loc>${lastmod}
     <changefreq>monthly</changefreq>
     <priority>0.8</priority>
   </url>`;
@@ -68,7 +69,7 @@ export default defineEventHandler(async (event) => {
 
       xml += `
   <url>
-    <loc>${absolutePath(removePagePath)}</loc>
+    <loc>${location(removePagePath)}</loc>
     <lastmod>${lastmod}</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.7</priority>

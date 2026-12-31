@@ -86,7 +86,8 @@ export async function start(project = root, port = 4815, {
       const indexed = new Map();
       for (const { path } of files.filter(f => f.path.startsWith('settings/media/'))) {
         const { fields } = parseEntry(path, (await store.read(path)).data.toString());
-        indexed.set('public' + fields.image, fields.tags);
+        const imagePath = 'public' + fields.image;
+        indexed.set(imagePath, [...new Set([...(indexed.get(imagePath) ?? []), ...(fields.tags ?? [])])]);
       }
       return files.filter(f => f.path.startsWith('public/')).map(f => ({ ...f, tags: indexed.get(f.path) }));
     }

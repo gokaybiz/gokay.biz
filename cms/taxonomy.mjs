@@ -61,7 +61,7 @@ async function syncEntry(store, entry, changes, additions) {
 
 // The Settings controls retain each row's original name. Never infer a rename
 // from two lists' positions: an insertion, reorder or deletion can shift rows.
-async function syncSettings(store, settings, changes, { renames = {}, confirmation }) {
+async function syncSettings(store, settings, changes, { renames = {}, removals: explicitRemovals = {}, confirmation }) {
   const records = [];
   for (const { path } of await store.list()) {
     if (groups.some(group => path.startsWith(group.folder))) records.push(await readRecord(store, path));
@@ -73,15 +73,21 @@ async function syncSettings(store, settings, changes, { renames = {}, confirmati
     const next = settings.fields[key] ?? [];
     if (!Array.isArray(next) || next.some(v => typeof v !== 'string' || !v.trim())) reject('Enter a name for every category and tag.');
     const map = new Map();
+    const removedNames = explicitRemovals?.[key] ?? [];
+    if (!Array.isArray(removedNames) || new Set(removedNames).size !== removedNames.length || removedNames.some(name => !previous.includes(name))) reject('Invalid removal');
     const pairs = renames?.[key] ?? [];
+    const destinations = new Set();
     if (!Array.isArray(pairs)) reject('Invalid rename');
     for (const pair of pairs) {
-      if (!Array.isArray(pair) || pair.length !== 2 || !previous.includes(pair[0]) || !next.includes(pair[1]) || map.has(pair[0])) reject('Invalid rename');
+      if (!Array.isArray(pair) || pair.length !== 2 || !previous.includes(pair[0]) || !next.includes(pair[1])
+          || map.has(pair[0]) || removedNames.includes(pair[0]) || destinations.has(pair[1])) reject('Invalid rename');
       map.set(pair[0], pair[1]);
+      destinations.add(pair[1]);
     }
     const entries = records.filter(record => record.path.startsWith(folder));
     for (const old of previous) {
-      if (map.has(old) || next.includes(old)) continue;
+      // A surviving spelling may belong to another row after a rename.
+      if (map.has(old) || (next.includes(old) && !destinations.has(old) && !removedNames.includes(old))) continue;
       const count = entries.filter(record => values(record.fields, field).includes(old)).length;
       if (count) {
         if (key === 'projectCategories' && !next.length) reject('Add a replacement category before removing the last project category.');
@@ -93,7 +99,7 @@ async function syncSettings(store, settings, changes, { renames = {}, confirmati
   }
   if (removals.length) {
     // Bind approval to the actual choices, affected content and rename intent.
-    const id = createHash('sha256').update(JSON.stringify([settings.version, settings.fields, renames,
+    const id = createHash('sha256').update(JSON.stringify([settings.version, settings.fields, renames, explicitRemovals,
       records.map(({ path, version }) => [path, version])])).digest('hex');
     if (!confirmation) return { id, removals };
     if (confirmation.id !== id) reject('Content changed. Review the removal again.', 409);

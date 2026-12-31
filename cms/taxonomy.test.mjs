@@ -66,6 +66,32 @@ test('project category renames include drafts and deletion requires an existing 
   assert.equal((await read(hidden)).fields.publication, 'draft');
 });
 
+test('delete plus rename/re-add keeps row identities distinct and requires explicit replacement', async t => {
+  const { root, store, read, save } = await fixture(t);
+  const extra = 'content/projects/research-draft.yml';
+  await writeFile(join(root, extra), `title: Research draft\ndescription: Draft\ncategory: Research\ntechs: [Test]\norder: 100\npublication: draft\n`);
+  const settings = await choices(store);
+  const next = { ...settings, projectCategories: ['Research', 'Web'] };
+  const intent = { renames: { projectCategories: [['Tools', 'Research']] }, removals: { projectCategories: ['Research'] } };
+  const readded = await save(settingsPath, stringify(settings), { removals: intent.removals });
+  assert.equal(readded.review.removals[0].name, 'Research');
+  const reused = await save(settingsPath, stringify(next), { renames: intent.renames });
+  assert.equal(reused.review.removals[0].name, 'Research');
+  const { review } = await save(settingsPath, stringify(next), intent);
+  assert.equal(review.removals[0].count, 4);
+  await assert.rejects(save(settingsPath, stringify(next), {
+    ...intent, confirmation: { id: readded.review.id, replacements: ['Web'] },
+  }), /Review the removal again/);
+  assert.equal(review.removals.length, 1);
+  assert.equal(review.removals[0].name, 'Research');
+  assert.deepEqual(await choices(store), settings);
+  await assert.rejects(save(settingsPath, stringify(next), { ...intent, confirmation: { id: review.id, replacements: [] } }), /Select a replacement/);
+  assert.deepEqual((await read(extra)).fields.category, 'Research');
+  await save(settingsPath, stringify(next), { ...intent, confirmation: { id: review.id, replacements: ['Web'] } });
+  assert.equal((await read(extra)).fields.category, 'Web');
+  assert.equal((await read('content/projects/pixelator.yml')).fields.category, 'Research');
+});
+
 test('in-use removal requires a current review; changed files invalidate approval', async t => {
   const { root, store, read, save } = await fixture(t);
   const settings = await choices(store);
@@ -82,4 +108,21 @@ test('in-use removal requires a current review; changed files invalidate approva
   await save(settingsPath, data, { confirmation: retry.review });
   assert.deepEqual((await read(draft)).fields.tags, []);
   assert.deepEqual((await read(original)).fields.tags, ['serverless', 'typescript']);
+});
+
+test('oversized eligible content blocks taxonomy pruning without changing files', async t => {
+  const { root, store, save } = await fixture(t);
+  const oversized = 'content/blog/external-large.md';
+  await writeFile(join(root, oversized), source('netlify') + 'x'.repeat(5 * 1024 * 1024));
+  const settings = await choices(store);
+  const published = await readFile(join(root, original), 'utf8');
+  const unassigned = prepareEntry(original, published.replace("'netlify', ", ''));
+  assert.ok(!parseEntry(original, unassigned).fields.tags.includes('netlify'));
+  await assert.rejects(save(original, unassigned), { status: 400 });
+  assert.equal(await readFile(join(root, original), 'utf8'), published);
+  const data = stringify({ ...settings, tags: settings.tags.slice(1) });
+  await assert.rejects(save(settingsPath, data), { status: 400 });
+  assert.deepEqual(await choices(store), settings);
+  assert.match(await readFile(join(root, settingsPath), 'utf8'), /netlify/);
+  assert.match(await readFile(join(root, oversized), 'utf8'), /netlify/);
 });

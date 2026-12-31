@@ -1,4 +1,4 @@
-import { safeMarkdown } from './markdown.mjs';
+import { hasUnsafeUrl, safeMarkdown } from './markdown.mjs';
 
 // Only expose declared, editable values, not the entry's raw frontmatter.
 const MAX_FIELDS = 160;
@@ -95,7 +95,7 @@ export function describeEntry(snapshot, choices = {}) {
 }
 
 function unsafeText(value) {
-  return typeof value === 'string' && (/(?:javascript|vbscript|data)\s*:/i.test(value) || /<\/?(?:script|iframe|object|embed|style|svg|math)(?:\s|\/?>)/i.test(value) || /\{\{|\bv-on\b|\bv-bind\b|\bon[a-z]+\s*=/i.test(value));
+  return typeof value === 'string' && (hasUnsafeUrl(value) || /<\/?(?:script|iframe|object|embed|style|svg|math)(?:\s|\/?>)/i.test(value) || /\{\{|\bv-on\b|\bv-bind\b|\bon[a-z]+\s*=/i.test(value));
 }
 function validValue(field, value) {
   if (value == null) return 'provide a complete replacement value';
