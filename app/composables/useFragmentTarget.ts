@@ -21,10 +21,19 @@ export function useFragmentTarget(selector: string) {
       target.classList.add("route-target");
       onCleanup(() => target.classList.remove("route-target"));
 
-      const { navigation } = window as Window & { navigation?: { currentEntry: NavigationHistoryEntry | null } };
+      const { navigation } = window as Window & { navigation?: {
+        currentEntry: NavigationHistoryEntry | null;
+        entries(): NavigationHistoryEntry[];
+      } };
       const key = navigation?.currentEntry?.key;
-      if (key && revealed.has(key)) return;
-      if (key) revealed.add(key);
+      if (navigation && key) {
+        if (revealed.has(key)) return;
+        // A push after Back discards forward entries. Keep keys (not entry
+        // objects) because replaceState can replace an entry with the same key.
+        const live = new Set(navigation.entries().map(entry => entry.key));
+        for (const previous of revealed) if (!live.has(previous)) revealed.delete(previous);
+        revealed.add(key);
+      }
       if (!nuxt.isHydrating && !target.matches(":target")) target.scrollIntoView();
     }, { immediate: true, flush: "post" });
   });

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { VscoImage } from "~/types/vsco";
 import { useDayjs, useSeo } from "#imports";
-import { computed, onScopeDispose, ref, watch } from "vue";
+import { computed, ref, watch } from "vue";
 import {
     acquireGalleryResources,
     initialGalleryState,
@@ -19,17 +19,22 @@ const dayjs = useDayjs();
 const { setPageSeo } = useSeo();
 const galleryState = ref<GalleryState>(initialGalleryState);
 const imageStates = ref<Record<string, ImageState>>({});
-const feed = useLiveFeed("/api/photos");
-const photos = computed(() => feed.state.value.tag === "success" ? feed.state.value.data : []);
-const shouldShowSkeleton = computed(() => feed.state.value.tag === "idle" || feed.state.value.tag === "pending");
-const showGallery = computed(() => feed.state.value.tag === "success" && photos.value.length > 0);
+const imageAttempts = ref<Record<string, number>>({});
+let nextImageAttempt = 0;
+const { data, pending, failed, savedList, refresh } = useLiveFeed("/api/photos");
+const photos = computed<readonly VscoImage[]>(() => data.value ?? []);
+const photoUrls = computed(() => new Set(photos.value.map((photo) => photo.photo_url)));
+const shouldShowSkeleton = computed(() => !data.value && pending.value);
+const showGallery = computed(() => photos.value.length > 0);
+const photoEntries = computed(() => photos.value.map((photo) => ({ photo, attempt: imageAttempt(photo.photo_url) })));
 const imageState = (url: string): ImageState => imageStates.value[url] ?? initialImageState;
-const sendImageMessage = (url: string, type: "load" | "error"): void => {
-    if (!photos.value.some((photo) => photo.photo_url === url)) return;
+const imageAttempt = (url: string): number => imageAttempts.value[url] ?? 0;
+const sendImageMessage = (url: string, attempt: number, type: "load" | "error"): void => {
+    if (!photoUrls.value.has(url) || imageAttempt(url) !== attempt) return;
     imageStates.value[url] = transitionImage(imageState(url), { type });
 };
 const openModal = (photoUrl: string): void => {
-    if (!photos.value.some((photo) => photo.photo_url === photoUrl) || imageState(photoUrl).tag !== "loaded") return;
+    if (!photoUrls.value.has(photoUrl) || imageState(photoUrl).tag !== "loaded") return;
     galleryState.value = transitionGallery(galleryState.value, { type: "open", photoUrl });
 };
 const closeModalHandler = (): void => {
@@ -38,23 +43,23 @@ const closeModalHandler = (): void => {
 const isModalOpen = computed(() => galleryState.value.tag === "open");
 const modalImageSrc = computed(() => galleryState.value.tag === "open" ? galleryState.value.photoUrl : "");
 
-watch(photos, (currentPhotos) => {
-    imageStates.value = retainCurrentImageStates(
-        currentPhotos.map((photo) => photo.photo_url),
-        imageStates.value,
-    );
+// The list and the image host can recover independently. Retry failed
+// frames even when Nuxt retains our current list after a failed refresh.
+watch([photos, failed], ([currentPhotos, didFail], [previousPhotos]) => {
+    if (currentPhotos === previousPhotos && !didFail) return;
+    const attempts: Record<string, number> = {};
+    for (const { photo_url: url } of currentPhotos) {
+        const previous = imageAttempts.value[url];
+        attempts[url] = previous && imageState(url).tag !== "failed" ? previous : ++nextImageAttempt;
+    }
+    imageAttempts.value = attempts;
+    imageStates.value = retainCurrentImageStates([...photoUrls.value], imageStates.value, true);
+    if (galleryState.value.tag === "open" && !photoUrls.value.has(galleryState.value.photoUrl)) closeModalHandler();
 }, { immediate: true });
 
-let disposeGalleryResources: (() => void) | undefined;
 watch(isModalOpen, (isOpen, _previous, onCleanup) => {
-    if (!isOpen || import.meta.server) return;
-    disposeGalleryResources = acquireGalleryResources(document, closeModalHandler);
-    onCleanup(() => {
-        disposeGalleryResources?.();
-        disposeGalleryResources = undefined;
-    });
+    if (isOpen && import.meta.client) onCleanup(acquireGalleryResources(document, closeModalHandler));
 });
-onScopeDispose(() => disposeGalleryResources?.());
 
 const formatImageDate = (date: number): string => dayjs(date).format("YYYY/MM/DD HH:mm");
 
@@ -89,7 +94,8 @@ setPageSeo({
                 <div class="row-title">
                     <h1>Photo <em>gallery</em></h1>
                     <hr />
-                    <span class="tiny exposures" aria-live="polite">{{ String(photos.length).padStart(2, "0") }} frames</span>
+                    <span class="tiny exposures" aria-live="polite">{{ String(photos.length).padStart(2, "0") }} {{ photos.length === 1 ? "frame" : "frames" }}</span>
+                    <FeedRefresh label="Refresh photos" :pending="pending" @refresh="refresh" />
                 </div>
             </header>
             <div v-if="shouldShowSkeleton" class="album">
@@ -97,8 +103,8 @@ setPageSeo({
             </div>
             <div v-else-if="showGallery" class="album">
                 <button
-                    v-for="(img, index) in photos"
-                    :key="img.photo_url"
+                    v-for="({ photo: img, attempt }, index) in photoEntries"
+                    :key="`${img.photo_url}:${attempt}`"
                     type="button"
                     class="frame"
                     :disabled="imageState(img.photo_url).tag !== 'loaded'"
@@ -116,8 +122,8 @@ setPageSeo({
                             width="800"
                             height="600"
                             loading="lazy"
-                            @load="sendImageMessage(img.photo_url, 'load')"
-                            @error="sendImageMessage(img.photo_url, 'error')"
+                            @load="sendImageMessage(img.photo_url, attempt, 'load')"
+                            @error="sendImageMessage(img.photo_url, attempt, 'error')"
                         />
                     </span>
                     <span class="caption">
@@ -126,8 +132,9 @@ setPageSeo({
                     </span>
                 </button>
             </div>
-            <p v-else-if="feed.state.value.tag === 'success'" class="empty-state">No photos found.</p>
-            <p v-else-if="feed.state.value.tag === 'failure'" class="feed-error">Failed to load photos.</p>
+            <p v-else-if="data && !failed" class="empty-state">No photos found.</p>
+            <p v-if="savedList" class="empty-state" role="status">Showing a saved VSCO list. Recent changes may be missing.</p>
+            <p v-else-if="failed" class="feed-error" role="status">{{ showGallery ? "Couldn’t refresh. Showing the last loaded photos." : "Failed to load photos. Try refreshing." }}</p>
         </section>
 
         <div

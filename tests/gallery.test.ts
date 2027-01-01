@@ -28,6 +28,12 @@ test("gallery and image messages produce tagged state transitions", () => {
         current: { tag: "loaded" }, obsolete: { tag: "failed" },
     });
     assert.deepEqual(retained, { current: { tag: "loaded" } });
+    const afterRefresh = retainCurrentImageStates(["loaded", "failed", "new"], {
+        loaded: { tag: "loaded" }, failed: { tag: "failed" }, removed: { tag: "loaded" },
+    }, true);
+    assert.deepEqual(afterRefresh, {
+        loaded: { tag: "loaded" }, failed: { tag: "pending" },
+    });
 });
 
 test("modal resources restore prior overflow on Escape, navigation, and repeated disposal", () => {

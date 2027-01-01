@@ -37,6 +37,8 @@ const copyCode = async () => {
     // Try the same local selection fallback used when Clipboard API is unavailable.
   }
 
+  // A clipboard permission prompt can outlive the article.
+  if (!preElement.value) return;
   if (!copied) {
     const textarea = document.createElement("textarea");
     textarea.value = props.code;

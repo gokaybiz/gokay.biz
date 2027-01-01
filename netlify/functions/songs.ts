@@ -16,6 +16,7 @@ export default async (req: Request, _context: Context) => {
 	const username = url.searchParams.get("user") || process.env.NUXT_PUBLIC_LASTFM_USER || "gokaybiz";
 	if (!apiKey) return createResponse(emptySongs(), 200);
 	const service = createLastfmService({ apiKey, user: username });
-	const result = await Effect.runPromise(presentSongs(service.getListeningData()).pipe(Effect.provide(LiveFeedTransport.live)), { signal: req.signal });
-	return createResponse(result, 200);
+	let unavailable = false;
+	const result = await Effect.runPromise(presentSongs(service.getListeningData(), () => { unavailable = true; }).pipe(Effect.provide(LiveFeedTransport.live)), { signal: req.signal });
+	return createResponse(result, 200, unavailable ? { "X-Feed-Status": "unavailable" } : undefined);
 };

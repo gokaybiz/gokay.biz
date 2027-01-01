@@ -182,9 +182,18 @@ test("hydrated fragments match direct visits without overriding history position
     await page.goForward();
     await page.locator("#reuse").waitFor();
     await page.waitForFunction(() => Math.abs(scrollY - 670) < 3);
+    const headCount = () => page.evaluate(() => {
+      const root = document.querySelector("#__nuxt") as HTMLElement & {
+        __vue_app__: { config: { globalProperties: { $head: { entries: Map<number, unknown> } } } };
+      };
+      return root.__vue_app__.config.globalProperties.$head.entries.size;
+    });
+    const entriesBeforeFragments = await headCount();
     await page.locator('main a[href="#what-do-i-do"]').first().click();
     await page.waitForURL(new URL("/about#what-do-i-do", baseUrl!).href);
     await clickAnchor("/about#reuse");
+    assert.equal(await headCount(), entriesBeforeFragments, "changing a hash must not register additional head entries");
+    assert.equal(await page.locator('link[rel="canonical"]').count(), 1);
     assert.equal(documents, initialDocuments, "client clicks and history must not reload the document");
     assert.deepEqual(problems, []);
   } finally {

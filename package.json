@@ -10,6 +10,7 @@
 		"test:cms:site": "node cms/editor.test.mjs --site",
 		"dev": "nuxt dev",
 		"generate": "nuxt generate",
+		"photos:sync": "tsx --env-file-if-exists=.env scripts/sync-vsco.ts",
 		"preview": "nuxt preview",
 		"preview:static": "node cms/preview.mjs",
 		"test": "tsx --test tests/*.test.ts",

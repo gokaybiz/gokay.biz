@@ -1,5 +1,5 @@
 import { Context, Duration, Effect, Layer, Schema } from "effect";
-import { tlsRequest } from "~/../server/services/utils/tlsHandler";
+import { tlsRequest, type ClientConnection } from "~/../server/services/utils/tlsHandler";
 
 export const LiveFeedStageSchema = Schema.Literals(["site-lookup", "media-list", "image-head"]);
 export const LiveFeedFailureKindSchema = Schema.Literals(["http", "invalid-json", "invalid-schema", "timeout", "network", "tls", "unknown"]);
@@ -42,7 +42,7 @@ export const classifyVscoFailure = (cause: unknown): { kind: LiveFeedFailureKind
 };
 
 export interface LiveFeedTransportService {
-	readonly requestJson: (url: string, headers?: Record<string, string>) => Effect.Effect<unknown, LiveFeedError>;
+	readonly requestJson: (url: string, headers?: Record<string, string>, options?: { connection?: ClientConnection }) => Effect.Effect<unknown, LiveFeedError>;
 	readonly head: (url: string, headers?: Record<string, string>) => Effect.Effect<string, LiveFeedError>;
 }
 
@@ -68,8 +68,8 @@ export class LiveFeedTransport extends Context.Service<LiveFeedTransport, LiveFe
 			}));
 
 		return Layer.succeed(LiveFeedTransport, LiveFeedTransport.of({
-			requestJson: (url, headers) => attempt("Upstream request", async (signal) => {
-				const response = await tlsRequest(url, { headers, signal });
+			requestJson: (url, headers, options) => attempt("Upstream request", async (signal) => {
+				const response = await tlsRequest(url, { headers, signal }, options ?? {});
 				if (response.statusCode < 200 || response.statusCode >= 300) {
 					// Drain small bodies for connection reuse. Cleanup must not mask a known HTTP status.
 					void response.body.dump({

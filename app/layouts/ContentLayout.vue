@@ -6,7 +6,7 @@ import type {
     Toc,
 } from "@nuxt/content";
 import { useDayjs, useReadingTime, useSeo } from "#imports";
-import { type PropType, computed, watchEffect } from "vue";
+import { type PropType, computed } from "vue";
 import { useRoute } from "#imports";
 import { useFragmentTarget } from "~/composables/useFragmentTarget";
 
@@ -148,46 +148,25 @@ const formattedTags = computed((): string =>
 // --- SEO Setup ---
 const { setPageSeo, createArticleSeo } = useSeo();
 
-// Set up SEO for the page/post
-const setupSeo = () => {
-    if (!props.page) return;
-
-    // Check if this is a blog post or a page
-    const isArticle = "tags" in props.page && props.page.tags;
-
-    if (isArticle) {
-        const articleSeo = createArticleSeo({
-            title: processedPageData.value.title,
-            description: processedPageData.value.description,
+setPageSeo(() => {
+    const { title, description, tags, estimatedReadingTime } = processedPageData.value;
+    if (isArticlePage.value) {
+        return createArticleSeo({
+            title,
+            description,
             publishedTime: props.page.createdAt,
             modifiedTime: props.page.updatedAt,
-            tags: processedPageData.value.tags as string[],
-            readingTime:
-                processedPageData.value.estimatedReadingTime || undefined,
-        });
-        setPageSeo(articleSeo);
-    } else {
-        // Regular page SEO
-        setPageSeo({
-            type: "website",
-            title: processedPageData.value.title,
-            url: `https://gokay.biz${route.path || "/"}`,
-            description:
-                processedPageData.value.description ||
-                "Explore this page on Gökay Biz - Full-Stack Developer portfolio and blog.",
-            canonical: undefined,
+            tags: [...tags],
+            readingTime: estimatedReadingTime || undefined,
         });
     }
-};
-
-// Watch for changes in page data and update SEO
-watchEffect(() => {
-    if (props.page && processedPageData.value) {
-        setupSeo();
-    }
+    return {
+        type: "website",
+        title,
+        url: `https://gokay.biz${route.path || "/"}`,
+        description: description || "Explore this page on Gökay Biz - Full-Stack Developer portfolio and blog.",
+    };
 });
-
-
 </script>
 
 <template>

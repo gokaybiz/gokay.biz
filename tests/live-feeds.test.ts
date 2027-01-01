@@ -2,10 +2,13 @@ import assert from "node:assert/strict";
 import { createServer, type IncomingHttpHeaders } from "node:http";
 import { test } from "node:test";
 import { Duration, Effect, Layer } from "effect";
+import { createEvent } from "h3";
+import { runNitroFeed } from "../server/services/nitroFeed";
 import { loadPhotos, loadSongs, presentPhotos, presentSongs } from "../server/services/liveFeeds";
 import { classifyVscoFailure, LiveFeedError, LiveFeedTransport, type LiveFeedTransportService } from "../server/services/liveFeedTransport";
 import { createVscoService, resolveVscoUsername } from "../server/services/vsco";
 import { normalizeVscoMediaUrl, vscoMediaHeaders } from "../server/services/vscoHttp";
+import type { ClientConnection } from "../server/services/utils/tlsHandler";
 import { logVscoFailure } from "../server/services/vscoDiagnostics";
 
 const withTransport = <A, E>(program: Effect.Effect<A, E, LiveFeedTransport>, service: LiveFeedTransportService) =>
@@ -44,6 +47,73 @@ test("Last.fm upstream error envelopes use the shared empty presenter", async ()
 	});
 });
 
+test("presenters distinguish upstream failures from legitimate empty successes", async () => {
+	const failedSongs: LiveFeedError[] = [];
+	const failedPhotos: LiveFeedError[] = [];
+	const error = new LiveFeedError({ message: "upstream unavailable", kind: "network" });
+	assert.deepEqual(await Effect.runPromise(presentSongs(Effect.fail(error), (failure) => { failedSongs.push(failure); })), {
+		recentTracks: [], frequentRecent: [], topMonthly: [],
+	});
+	assert.deepEqual(await Effect.runPromise(presentPhotos(Effect.fail(error), (failure) => { failedPhotos.push(failure); })), []);
+	assert.deepEqual(failedSongs, [error]);
+	assert.deepEqual(failedPhotos, [error]);
+
+	const successfulEmptySongs = await Effect.runPromise(presentSongs(Effect.succeed({
+		recentTracks: [], frequentRecent: [], topMonthly: [],
+	}), () => { assert.fail("empty success must not be marked unavailable"); }));
+	const successfulEmptyPhotos = await Effect.runPromise(presentPhotos(Effect.succeed([]), () => {
+		assert.fail("empty success must not be marked unavailable");
+	}));
+	assert.deepEqual(successfulEmptySongs, { recentTracks: [], frequentRecent: [], topMonthly: [] });
+	assert.deepEqual(successfulEmptyPhotos, []);
+});
+
+test("Nitro marks only failed feeds, removes the listener and interrupts on disconnect", { timeout: 5000 }, async () => {
+	const started = Promise.withResolvers<void>();
+	const stopped = Promise.withResolvers<void>();
+	const finished = Promise.withResolvers<void>();
+	const server = createServer(async (req, res) => {
+		const before = res.listenerCount("close");
+		try {
+			const result = await runNitroFeed(createEvent(req, res), unavailable => {
+				if (req.url === "/empty") return presentPhotos(Effect.succeed([]), unavailable);
+				if (req.url === "/failure") return presentPhotos(Effect.fail(new LiveFeedError({ message: "offline" })), unavailable);
+				return Effect.promise<never>(signal => new Promise(() => {
+					signal.addEventListener("abort", () => stopped.resolve(), { once: true });
+					started.resolve();
+				}));
+			});
+			assert.equal(res.listenerCount("close"), before);
+			if (!res.destroyed) res.end(JSON.stringify(result));
+			else finished.resolve();
+		} catch (error) {
+			finished.reject(error);
+			res.destroy();
+		}
+	});
+	await new Promise<void>(resolve => server.listen(0, "127.0.0.1", resolve));
+	try {
+		const address = server.address();
+		assert.ok(address && typeof address !== "string");
+		const origin = `http://127.0.0.1:${address.port}`;
+		for (const path of ["/empty", "/failure"]) {
+			const response = await fetch(origin + path);
+			assert.equal(response.status, 200);
+			assert.equal(response.headers.get("X-Feed-Status"), path === "/failure" ? "unavailable" : null);
+			assert.deepEqual(await response.json(), []);
+		}
+		const controller = new AbortController();
+		const pending = fetch(origin + "/pending", { signal: controller.signal });
+		await started.promise;
+		controller.abort();
+		await assert.rejects(pending);
+		await Promise.all([stopped.promise, finished.promise]);
+	} finally {
+		server.closeAllConnections();
+		await new Promise<void>(resolve => server.close(() => resolve()));
+	}
+});
+
 test("invalid upstream Last.fm shapes use the shared empty presenter", async () => {
 	const service: LiveFeedTransportService = {
 		requestJson: () => Effect.succeed({ recenttracks: { track: "not-an-array" } }),
@@ -78,14 +148,14 @@ test("VSCO filters non-image/video rows, falls back to upload date and terminate
 		},
 		head: (url, headers) => {
 			redirects.push(url);
-			assert.equal(headers?.Referer, "https://vsco.co/");
-			assert.match(headers?.["User-Agent"] ?? "", /Mozilla\/5\.0.*Chrome\//);
-			assert.match(headers?.Accept ?? "", /^image\//);
-			assert.equal(headers?.["Sec-Fetch-Dest"], "image");
-			assert.equal(headers?.["Sec-Fetch-Mode"], "no-cors");
-			assert.equal(headers?.["Sec-Fetch-Site"], "same-site");
+			assert.match(headers?.["User-Agent"] ?? "", /^com\.vsco\.cam\//);
+			assert.equal(headers?.["x-client-platform"], "android");
+			assert.equal(headers?.["x-client-build"], "3036858");
+			assert.equal(headers?.["x-client-locale"], "en-US");
+			assert.equal(headers?.Accept, "*/*");
+			assert.equal(headers?.Referer, undefined);
+			assert.equal(headers?.["Sec-Fetch-Dest"], undefined);
 			assert.equal(headers?.Authorization, undefined);
-			assert.equal(headers?.["X-Client-Platform"], undefined);
 			return Effect.succeed(url.replace("im.vsco.co", "img.vsco.co"));
 		},
 	};
@@ -99,10 +169,10 @@ test("VSCO filters non-image/video rows, falls back to upload date and terminate
 });
 
 test("VSCO service caches successful site IDs per instance and sends auth on both requests", async () => {
-	const calls: Array<{ url: string; headers?: Record<string, string> }> = [];
+	const calls: Array<{ url: string; headers?: Record<string, string>; options?: { connection?: ClientConnection } }> = [];
 	const service: LiveFeedTransportService = {
-		requestJson: (url, headers) => {
-			calls.push({ url, headers });
+		requestJson: (url, headers, options) => {
+			calls.push({ url, headers, options });
 			return Effect.succeed(url.includes("/sites?")
 				? { sites: [{ id: calls.length }] }
 				: { media: [], previous_cursor: null });
@@ -118,13 +188,15 @@ test("VSCO service caches successful site IDs per instance and sends auth on bot
 	assert.equal(calls.filter(({ url }) => url.includes("/sites?")).length, 2);
 	assert.equal(calls.filter(({ url }) => url.includes("medias/profile")).length, 3);
 	assert.ok(calls.every(({ headers }) => headers?.Authorization === "Bearer 7356455548d0a1d886db010883388d08be84d0c9"));
-	assert.ok(calls.every(({ headers }) => headers?.["X-Client-Platform"] === "web" && headers?.Origin === "https://vsco.co"));
+	assert.ok(calls.every(({ headers }) => headers?.["x-client-platform"] === "android" && headers?.Origin === undefined));
+	assert.ok(calls.every(({ headers }) => headers?.["x-client-build"] === "3036858" && headers?.["x-client-locale"] === "en-US"));
+	assert.ok(calls.every(({ options }) => options?.connection === "android"));
 	for (const { headers } of calls) {
-		assert.match(headers?.["User-Agent"] ?? "", /Mozilla\/5\.0.*Chrome\//);
+		assert.match(headers?.["User-Agent"] ?? "", /^com\.vsco\.cam\/3036858-508 /);
 		assert.match(headers?.Accept ?? "", /application\/json/);
-		assert.equal(headers?.["Sec-Fetch-Mode"], "cors");
+		assert.equal(headers?.["Sec-Fetch-Mode"], undefined);
+		assert.equal(headers?.Referer, undefined);
 	}
-	assert.ok(calls.some(({ headers }) => headers?.Referer === "https://vsco.co/first-user/gallery"));
 	assert.ok(calls.some(({ url }) => url.includes("subdomain=first-user")));
 	assert.ok(calls.some(({ url }) => url.includes("subdomain=second-user")));
 });
@@ -501,7 +573,10 @@ test("native HEAD transport forwards media headers through redirects and accepts
 		for (const { headers } of received.slice(0, 2)) {
 			assert.equal(headers["user-agent"], vscoMediaHeaders["User-Agent"]);
 			assert.equal(headers.accept, vscoMediaHeaders.Accept);
-			assert.equal(headers.referer, "https://vsco.co/");
+			assert.equal(headers["x-client-platform"], "android");
+			assert.equal(headers["x-client-build"], "3036858");
+			assert.equal(headers["x-client-locale"], "en-US");
+			assert.equal(headers.referer, undefined);
 			assert.equal(headers.authorization, undefined);
 		}
 		assert.equal(received[2]?.headers.referer, undefined);

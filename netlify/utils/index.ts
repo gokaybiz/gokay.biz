@@ -6,10 +6,10 @@ export const createCorsHeaders = () =>
     "Content-Type": "application/json",
   }) as const;
 
-export const createResponse = (data: unknown, status = 200) =>
+export const createResponse = (data: unknown, status = 200, headers?: Record<string, string>) =>
   new Response(data ? JSON.stringify(data) : null, {
     status,
-    headers: createCorsHeaders(),
+    headers: { ...createCorsHeaders(), ...headers },
   });
 
 export const isValidMethod = (method: string): method is "GET" | "OPTIONS" =>
