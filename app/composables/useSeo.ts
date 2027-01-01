@@ -1,3 +1,4 @@
+import { computed, toValue } from "vue";
 import { useProfile } from "~/composables/useProfile";
 import { siteBaseUrl } from "../../shared/publication";
 import type {
@@ -473,46 +474,21 @@ export const useSeo = () => {
     return resolvePageSeo(seoData, currentPath, config);
   };
 
-  const setPageSeo = (seoData: SeoData) => {
-    const result = applySeo(seoData);
-
-    // Apply meta tags using Nuxt's useSeoMeta
-    useSeoMeta({
-      title: result.metaTags.title,
-      description: seoData.description,
-      ogTitle: result.openGraph.title,
-      ogDescription: result.openGraph.description,
-      ogType: result.openGraph.type,
-      ogUrl: result.openGraph.url,
-      ogSiteName: result.openGraph.siteName,
-      ogLocale: result.openGraph.locale,
-      ogImage: result.openGraph.image?.url,
-      ogImageAlt: result.openGraph.image?.alt,
-      ogImageWidth: result.openGraph.image?.width,
-      ogImageHeight: result.openGraph.image?.height,
-      twitterCard: result.twitterCard.card,
-      twitterSite: result.twitterCard.site,
-      twitterCreator: result.twitterCard.creator,
-      twitterTitle: result.twitterCard.title,
-      twitterDescription: result.twitterCard.description,
-      twitterImage: result.twitterCard.image?.url,
-      twitterImageAlt: result.twitterCard.image?.alt,
-    });
-
-    // Apply additional head tags using useHead
-    useHead({
-      meta: result.metaTags.meta,
-      link: result.metaTags.link,
+  const setPageSeo = (input: SeoData | (() => SeoData)) => {
+    const result = computed(() => applySeo(toValue(input)));
+    // Register once in setup. Unhead patches this entry as its inputs change
+    // and disposes it with the page, including after fragment navigation.
+    useHead(() => ({
+      ...result.value.metaTags,
       script: [
         {
           type: "application/ld+json",
-          innerHTML: JSON.stringify(result.structuredData),
+          innerHTML: JSON.stringify(result.value.structuredData),
           key: "structured-data",
         },
       ],
-    });
-
-    return result;
+    }));
+    return result.value;
   };
 
   // Helper functions for different content types

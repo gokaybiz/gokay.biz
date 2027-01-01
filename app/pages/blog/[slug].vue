@@ -66,7 +66,7 @@ const { data: related } = await useAsyncData(
                 </section>
                 <nav v-if="related?.length" aria-label="Related posts">
                     <h2>Related posts</h2>
-                    <p v-for="post in related" :key="post.path"><NuxtLink :to="post.url || post.path">{{ post.title }}</NuxtLink></p>
+                    <p v-for="post in related" :key="post.path"><UtilLink :href="post.url || post.path">{{ post.title }}</UtilLink></p>
                 </nav>
             </ContentLayout>
         </div>

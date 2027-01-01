@@ -1,28 +1,31 @@
 import { LiveFeedError } from "./liveFeedTransport";
 
-const userAgent = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36";
+// VSCO Android 508 (build 3036858). Keep the request profile distinct from a
+// desktop browser: Cloudflare rejects mismatched browser metadata on /api/*.
+const ANDROID_CLIENT_BUILD = "3036858";
+const ANDROID_CLIENT_PLATFORM = "android";
+const ANDROID_CLIENT_LOCALE = "en-US";
+const ANDROID_USER_AGENT =
+	"com.vsco.cam/3036858-508 Dalvik/2.1.0 (Linux; U; Android 15; Pixel 9 Build/AP4A.250205.002)";
 
-export const vscoApiHeaders = (username: string): Record<string, string> => ({
-	Accept: "application/json, text/plain, */*",
-	"Accept-Language": "en-US,en;q=0.9",
-	"User-Agent": userAgent,
-	Origin: "https://vsco.co",
-	Referer: `https://vsco.co/${encodeURIComponent(username)}/gallery`,
-	"X-Client-Platform": "web",
-	"X-Client-Build": "1",
-	"Sec-Fetch-Dest": "empty",
-	"Sec-Fetch-Mode": "cors",
-	"Sec-Fetch-Site": "same-origin",
+export const vscoConnectionProfile = "android" as const;
+
+export const vscoApiHeaders = (_username: string): Record<string, string> => ({
+	Accept: "application/json",
+	"Accept-Language": ANDROID_CLIENT_LOCALE,
+	"User-Agent": ANDROID_USER_AGENT,
+	"x-client-build": ANDROID_CLIENT_BUILD,
+	"x-client-platform": ANDROID_CLIENT_PLATFORM,
+	"x-client-locale": ANDROID_CLIENT_LOCALE,
 });
 
 export const vscoMediaHeaders: Record<string, string> = {
-	Accept: "image/avif,image/webp,image/apng,image/svg+xml,image/*,*/*;q=0.8",
-	"Accept-Language": "en-US,en;q=0.9",
-	"User-Agent": userAgent,
-	Referer: "https://vsco.co/",
-	"Sec-Fetch-Dest": "image",
-	"Sec-Fetch-Mode": "no-cors",
-	"Sec-Fetch-Site": "same-site",
+	Accept: "*/*",
+	"Accept-Language": ANDROID_CLIENT_LOCALE,
+	"User-Agent": ANDROID_USER_AGENT,
+	"x-client-build": ANDROID_CLIENT_BUILD,
+	"x-client-platform": ANDROID_CLIENT_PLATFORM,
+	"x-client-locale": ANDROID_CLIENT_LOCALE,
 };
 
 export const normalizeVscoMediaUrl = (value: string): string => {

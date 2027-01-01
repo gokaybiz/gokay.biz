@@ -226,7 +226,7 @@ test("header ribbon keeps subtle separators and an accessible monochrome LinkedI
       await waitForHydration(page);
       const ribbon = page.getByRole("navigation", { name: "Social links" });
       const linkedIn = ribbon.getByRole("link", { name: "LinkedIn", exact: true });
-      assert.equal(await linkedIn.getAttribute("href"), "https://www.linkedin.com/in/gokaybiz/");
+      assert.equal(await linkedIn.getAttribute("href"), "https://www.linkedin.com/in/gokaybiz/?utm_source=gokay.biz");
       assert.equal(await linkedIn.getAttribute("target"), "_blank");
       assert.ok((await linkedIn.getAttribute("rel"))?.includes("noopener"));
       const icon = linkedIn.locator("svg");

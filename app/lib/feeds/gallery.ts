@@ -34,14 +34,16 @@ export const transitionImage = (
 ): ImageState =>
     message.type === "load" ? { tag: "loaded" } : { tag: "failed" };
 
+/** Keep state for existing URLs and optionally reset failed images for another attempt. */
 export const retainCurrentImageStates = (
     currentUrls: readonly string[],
     previous: Readonly<Record<string, ImageState>>,
+    retryFailed = false,
 ): Record<string, ImageState> => {
     const retained: Record<string, ImageState> = {};
     for (const url of currentUrls) {
         const state = previous[url];
-        if (state) retained[url] = state;
+        if (state) retained[url] = retryFailed && state.tag === "failed" ? initialImageState : state;
     }
     return retained;
 };

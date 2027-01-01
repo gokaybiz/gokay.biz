@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { useSeo, useDayjs, useAsyncData } from "#imports";
-import type { ProjectsCollectionItem } from "@nuxt/content";
 import { useContentData } from "~/composables/useContentData";
 import { useLiveFeed } from "~/composables/useLiveFeed";
 import { projectSlug } from "~/lib/content/project-slug";
@@ -12,27 +11,17 @@ setPageSeo(createHomepageSeo());
 const dayjs = useDayjs();
 const activities = useRuntimeConfig().public.activities;
 
-const { data: homeIntro } = await useAsyncData("home-intro", () => queryCollection("home").first());
-const { latestPosts: readLatestPosts } = useContentData();
-const { data: latestPosts } = await useAsyncData("latest-posts", async (_nuxtApp, { signal }) => {
-  try {
-    return await readLatestPosts(5, signal);
-  } catch (error) {
-    console.error("Error fetching latest posts:", error);
-    return [];
-  }
-});
-
-const { projects: readProjects } = useContentData();
-const { data: selectedProjects, status: projectStatus, error: projectError } = await useAsyncData(
-  "home-selected-projects",
-  (_nuxtApp, { signal }) => readProjects(signal),
-);
-const featuredProjects = computed(() => (selectedProjects.value ?? [])
-  .filter((project) => typeof project.featured === "number")
-  .sort((a, b) => (a.featured ?? 0) - (b.featured ?? 0))
-  .slice(0, 5),
-);
+const { latestPosts: readLatestPosts, featuredProjects: readFeaturedProjects } = useContentData();
+const [
+  { data: homeIntro },
+  { data: latestPosts },
+  { data: selectedProjects, status: projectStatus, error: projectError },
+] = await Promise.all([
+  useAsyncData("home-intro", () => queryCollection("home").first()),
+  useAsyncData("latest-posts", (_app, { signal }) => readLatestPosts(5, signal)),
+  useAsyncData("home-selected-projects", (_app, { signal }) => readFeaturedProjects(5, signal)),
+]);
+const featuredProjects = computed(() => selectedProjects.value ?? []);
 const selectedProjectIndex = ref(0);
 const moveProject = (delta: number) => {
   const count = featuredProjects.value.length;
@@ -48,9 +37,10 @@ const onReelKeydown = (event: KeyboardEvent) => {
 };
 const projectAnchor = projectSlug;
 const projectLinkLabel = (type: string) => ({ github: "Source code", live: "Live site", demo: "Demo", paper: "Read the paper", "case-study": "Case study", docs: "Documentation" }[type] || type.replace("-", " "));
-const projectSummary = (project: ProjectsCollectionItem) => project.summary || project.description.trim();
-const musicFeed = useLiveFeed("/api/songs");
-const latestTrack = computed(() => musicFeed.state.value.tag === "success" ? musicFeed.state.value.data.recentTracks[0] : undefined);
+// Register after async setup so Nuxt cannot replay a pre-refresh snapshot
+// at mount if a Songs refresh completes while the Home content is loading.
+const { data: music, pending, failed, refresh } = useLiveFeed("/api/songs");
+const latestTrack = computed(() => music.value?.recentTracks[0]);
 const latestArtist = computed(() => {
   const artist = latestTrack.value?.artist;
   return typeof artist === "string" ? artist : artist?.name ?? "Unknown";
@@ -88,7 +78,7 @@ const processedPosts = computed(() =>
             :inert="selectedProjectIndex !== index">
             <h3><NuxtLink :to="`/projects#${projectAnchor(project.id)}`">{{ project.title }}</NuxtLink></h3>
             <div class="tools">{{ project.techs.join(" / ") }}</div>
-            <p class="slide-description">{{ projectSummary(project) }}</p>
+            <p class="slide-description">{{ project.summary }}</p>
             <div class="jump">
               <template v-for="(link, linkIndex) in project.links" :key="`${link.type}-${linkIndex}`">
                 <span v-if="linkIndex" aria-hidden="true"> · </span>
@@ -120,8 +110,7 @@ const processedPosts = computed(() =>
         <article v-for="post in processedPosts" :key="post.path">
           <div class="entry">
             <img class="mark" src="/assets/marks/blog.svg" alt="" aria-hidden="true" />
-            <a v-if="post.url" :href="post.url" target="_blank" rel="noopener noreferrer">{{ post.title }}</a>
-            <NuxtLink v-else :to="post.path">{{ post.title }}</NuxtLink>
+            <UtilLink :href="post.url || post.path">{{ post.title }}</UtilLink>
             <time v-if="post.formattedDate" :datetime="post.createdAt || post.writtenAt">{{ post.formattedDate }} ago</time>
           </div>
           <p v-if="post.description">{{ post.description }}</p>
@@ -139,14 +128,18 @@ const processedPosts = computed(() =>
       </section>
       <section class="played" aria-labelledby="last-played-title">
         <h2 id="last-played-title"><img class="mark" src="/assets/marks/cassette.svg" alt="" aria-hidden="true">Last played</h2>
-        <p v-if="musicFeed.state.value.tag === 'idle' || musicFeed.state.value.tag === 'pending'" class="played-state" role="status">Loading listening history…</p>
-        <p v-else-if="musicFeed.state.value.tag === 'failure'" class="played-state" role="status">Listening history is temporarily unavailable.</p>
+        <p v-if="pending && !music" class="played-state" role="status">Loading listening history…</p>
+        <p v-else-if="failed && !music" class="played-state" role="status">Listening history is temporarily unavailable.</p>
         <template v-else-if="latestTrack">
           <strong>{{ latestTrack.name }}</strong>
           <span>{{ latestArtist }}</span>
         </template>
         <p v-else class="played-state">No recent track is available.</p>
-        <NuxtLink to="/songs">Listening history →</NuxtLink>
+        <p v-if="failed && music" class="played-state" role="status">Couldn’t refresh listening history.</p>
+        <div class="played-actions">
+          <NuxtLink to="/songs">Listening history<span aria-hidden="true"> →</span></NuxtLink>
+          <FeedRefresh label="Refresh songs" :pending="pending" @refresh="refresh" />
+        </div>
       </section>
     </aside>
   </div>

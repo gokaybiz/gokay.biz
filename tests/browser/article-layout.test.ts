@@ -10,6 +10,59 @@ const waitForHydration = (page: import("playwright").Page) => page.waitForFuncti
   { timeout: 15_000 },
 );
 
+test("Contact paragraphs and links follow the selected theme", { skip: !baseUrl, timeout: 30_000 }, async () => {
+  const browser = await chromium.launch();
+  try {
+    const page = await browser.newPage({ reducedMotion: "reduce" });
+    await page.route("**/*", route => new URL(route.request().url()).origin === new URL(baseUrl!).origin ? route.continue() : route.abort());
+    await page.goto(`${baseUrl}/contact`);
+    await waitForHydration(page);
+    for (const dark of [false, true]) {
+      if (dark) await page.getByRole("button", { name: "Switch to dark mode" }).click();
+      const ink = dark ? "rgb(244, 239, 249)" : "rgb(44, 43, 58)";
+      const link = dark ? "rgb(174, 205, 250)" : "rgb(63, 81, 152)";
+      for (const width of [390, 1250]) {
+        await page.setViewportSize({ width, height: 820 });
+        const colors = await page.locator(".contact-body").evaluate(body => ({
+          prompt: getComputedStyle(body.querySelector("#where-to-find-me")!).color,
+          sentence: getComputedStyle(body.querySelector('a[href="/cv"]')!.closest("p")!).color,
+          links: [...body.querySelectorAll("a")].map(anchor => getComputedStyle(anchor).color),
+        }));
+        assert.deepEqual(colors, { prompt: ink, sentence: ink, links: [link, link, link, link] });
+      }
+    }
+  } finally {
+    await browser.close();
+  }
+});
+
+test("denied clipboard permission after leaving an article does not select text on the next page", { skip: !baseUrl, timeout: 30_000 }, async () => {
+  const browser = await chromium.launch();
+  try {
+    const page = await browser.newPage();
+    await page.route("**/*", route => new URL(route.request().url()).origin === new URL(baseUrl!).origin ? route.continue() : route.abort());
+    await page.goto(`${baseUrl}/blog/netlify-functions`);
+    await waitForHydration(page);
+    const permission = await page.evaluateHandle(() => {
+      const pending = Promise.withResolvers<void>();
+      Object.defineProperty(navigator, "clipboard", { value: { writeText() { return pending.promise; } } });
+      return pending;
+    });
+    await page.locator(".code-copy").first().click();
+    await page.locator('.menu a[href="/contact"]').click();
+    await page.locator(".contact-page").waitFor();
+    assert.equal(await permission.evaluate(async pending => {
+      let copies = 0;
+      document.execCommand = () => { copies++; return false; };
+      pending.reject(new Error("Permission denied"));
+      await pending.promise.catch(() => undefined);
+      return copies;
+    }), 0);
+  } finally {
+    await browser.close();
+  }
+});
+
 test("article TOC, heading anchors, and codebars remain reference-shaped and accessible", { skip: !baseUrl, timeout: 60_000 }, async () => {
   const browser = await chromium.launch({ headless: true });
   try {
@@ -73,7 +126,7 @@ test("article TOC, heading anchors, and codebars remain reference-shaped and acc
       const hash = await childLink.getAttribute("href");
       assert.ok(hash?.startsWith("#"));
       await childLink.click();
-      await page.waitForFunction((expectedHash) => location.hash === expectedHash, hash);
+      await page.waitForFunction((expectedHash) => window.location.hash === expectedHash, hash);
       await page.waitForFunction((expectedHash) => Array.from(document.querySelectorAll(".contents-list a"))
         .some((link) => link.getAttribute("href") === expectedHash && link.getAttribute("aria-current") === "location"), hash);
       assert.equal(await childLink.getAttribute("aria-current"), "location");
@@ -197,7 +250,7 @@ test("article TOC, heading anchors, and codebars remain reference-shaped and acc
       await reuse.getByRole("heading", { name: "Reuse with credit" }).waitFor();
       assert.match(await reuse.innerText(), /Adapted from a post by Gökay Mehmet Biz/);
       assert.equal(await reuse.getByRole("link").getAttribute("href"), "https://gokay.biz");
-      assert.equal(await page.evaluate(() => location.hash), "#reuse");
+      assert.equal(await page.evaluate(() => window.location.hash), "#reuse");
       assert.deepEqual(warnings, []);
       await context.close();
     }

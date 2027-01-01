@@ -6,9 +6,8 @@ import { computed } from "vue";
 
 const config = useRuntimeConfig();
 const timeZone = (config.public.timezone as string) || "UTC";
-const feed = useLiveFeed("/api/songs");
-const songData = computed(() => feed.state.value.tag === "success" ? feed.state.value.data : undefined);
-const isLoading = computed(() => feed.state.value.tag === "idle" || feed.state.value.tag === "pending");
+const { data: songData, pending, failed, refresh } = useLiveFeed("/api/songs");
+const isLoading = computed(() => pending.value && !songData.value);
 const recentGroups = computed(() => groupRecentTracks(songData.value?.recentTracks ?? [], timeZone));
 const frequentTracks = computed(() => songData.value?.frequentRecent ?? []);
 const monthlyTracks = computed(() => songData.value?.topMonthly ?? []);
@@ -32,11 +31,14 @@ setPageSeo({
 <template>
   <div class="route-page songs-page">
     <header class="title">
-      <h1>Listening <em>history</em></h1>
+      <div class="row-title">
+        <h1>Listening <em>history</em></h1>
+        <FeedRefresh label="Refresh songs" :pending="pending" @refresh="refresh" />
+      </div>
       <p>Recent tracks and monthly favorites</p>
     </header>
-    <p v-if="feed.state.value.tag === 'failure'" class="feed-error" role="alert">Failed to load songs.</p>
-    <div v-else class="music">
+    <p v-if="failed" class="feed-error" role="status">{{ songData ? "Couldn’t refresh. Showing the last loaded songs." : "Failed to load songs. Try refreshing." }}</p>
+    <div v-if="!failed || songData" class="music">
       <div class="music-column">
         <section class="tracklist">
           <div class="row-title"><img class="mark" src="/assets/marks/songs.svg" alt="" aria-hidden="true"><h2>Latest tracks</h2></div>
