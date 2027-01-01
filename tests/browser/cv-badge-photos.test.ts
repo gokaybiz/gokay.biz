@@ -13,8 +13,8 @@ test("résumé, sidebar badge fallback, and unavailable photo frames", { skip: !
     const ssrHtml = await ssr.text();
     assert.match(ssrHtml, /<h1[^>]*>Gökay Mehmet Biz<\/h1>/);
     const ribbon = ssrHtml.match(/<nav class="ribbon"[^>]*>([\s\S]*?)<\/nav>/)?.[1] ?? "";
-    assert.match(ribbon, /href="https:\/\/github\.com\/gokaybiz"/);
-    assert.match(ribbon, /href="https:\/\/www\.linkedin\.com\/in\/gokaybiz\/"/);
+    assert.match(ribbon, /href="https:\/\/github\.com\/gokaybiz\?utm_source=gokay\.biz"/);
+    assert.match(ribbon, /href="https:\/\/www\.linkedin\.com\/in\/gokaybiz\/\?utm_source=gokay\.biz"/);
     assert.match(ssrHtml, /href="\/contact"[^>]*>Contact<\/a>/);
     const pageWarnings: string[] = [];
     desktop.on("console", (message) => { if (message.type() === "warning" || message.type() === "error") pageWarnings.push(message.text()); });
@@ -28,23 +28,32 @@ test("résumé, sidebar badge fallback, and unavailable photo frames", { skip: !
     assert.equal(await desktop.locator('.menu [download], .menu a[href$=".pdf"]').count(), 0);
     for (const heading of ["Experience", "Projects & open source", "Tools", "Education & languages"]) assert.equal(await desktop.getByRole("heading", { name: heading }).count(), 1, `${heading} section is present`);
     assert.equal(await desktop.locator('.cv-links a[href="https://gokay.biz"]').textContent(), "gokay.biz");
-    assert.equal(await desktop.locator('.cv-links a[href="https://github.com/gokaybiz"]').textContent(), "github.com/gokaybiz");
-    assert.equal(await desktop.locator('.cv-links a[href="https://www.linkedin.com/in/gokaybiz/"]').textContent(), "linkedin.com/in/gokaybiz");
+    assert.equal(await desktop.locator('.cv-links a[href="https://github.com/gokaybiz?utm_source=gokay.biz"]').textContent(), "github.com/gokaybiz");
+    assert.equal(await desktop.locator('.cv-links a[href="https://www.linkedin.com/in/gokaybiz/?utm_source=gokay.biz"]').textContent(), "linkedin.com/in/gokaybiz");
     assert.equal(await desktop.locator('.cv-links a[href="/contact"]').textContent(), "gokay.biz/contact");
     const metadata = JSON.parse(await desktop.locator('script[data-hid="structured-data"]').innerText());
-    const socialUrls = await desktop.locator('.cv-links a[target="_blank"]').evaluateAll((links) => links.map((link) => link.getAttribute("href")));
-    assert.deepEqual(metadata.author.sameAs, socialUrls);
+    assert.deepEqual(metadata.author.sameAs, ["https://github.com/gokaybiz", "https://www.linkedin.com/in/gokaybiz/"]);
+    const outbound = desktop.locator('.ribbon a, .cv-document a, footer a');
+    const links = await outbound.evaluateAll((anchors) => anchors.map((node) => node as HTMLAnchorElement)
+      .filter((a) => /^https?:/.test(a.getAttribute("href") ?? "") && a.hostname !== "gokay.biz")
+      .map((a) => ({ href: a.href, target: a.target, rel: [...a.relList] })));
+    assert.ok(links.some(({ href }) => href.startsWith("https://github.com/gokaybiz/gokay.biz?")));
+    for (const { href, target, rel } of links) {
+      assert.deepEqual(new URL(href).searchParams.getAll("utm_source"), ["gokay.biz"], href);
+      assert.equal(target, "_blank", href);
+      assert.deepEqual(rel.sort(), ["nofollow", "noopener", "noreferrer"], href);
+    }
     assert.deepEqual(await desktop.locator(".cv-entry time").allTextContents(), ["2026", "2019–2023"]);
     const papers = await desktop.locator(".cv-published a").evaluateAll((links) =>
       links.map((link) => [link.textContent, link.getAttribute("href")]),
     );
     assert.deepEqual(papers, [
-      ["RadPhysBio (2024)", "https://doi.org/10.3390/ijms25094729"],
-      ["RadBioBase (2022)", "https://doi.org/10.3390/antiox11112286"],
-      ["NaturaProDB (2021)", "https://doi.org/10.1155/2021/9993518"],
+      ["RadPhysBio (2024)", "https://doi.org/10.3390/ijms25094729?utm_source=gokay.biz"],
+      ["RadBioBase (2022)", "https://doi.org/10.3390/antiox11112286?utm_source=gokay.biz"],
+      ["NaturaProDB (2021)", "https://doi.org/10.1155/2021/9993518?utm_source=gokay.biz"],
     ]);
-    assert.equal(await desktop.locator('.cv-document a[href="https://github.com/TaTo30/vue-pdf/pull/37"]').count(), 1);
-    assert.equal(await desktop.locator('.cv-document a[href="https://github.com/TaTo30/vue-pdf/pull/39"]').count(), 1);
+    assert.equal(await desktop.locator('.cv-document a[href="https://github.com/TaTo30/vue-pdf/pull/37?utm_source=gokay.biz"]').count(), 1);
+    assert.equal(await desktop.locator('.cv-document a[href="https://github.com/TaTo30/vue-pdf/pull/39?utm_source=gokay.biz"]').count(), 1);
     assert.equal(await desktop.locator('a[download], a[href$=".pdf"]').count(), 0);
     const removed = await desktop.request.get(`${baseUrl}/Gokay-Biz-CV.pdf`);
     assert.doesNotMatch(removed.headers()["content-type"] ?? "", /application\/pdf/i);
@@ -59,11 +68,11 @@ test("résumé, sidebar badge fallback, and unavailable photo frames", { skip: !
       assert.ok(directoryHtml.includes(`>${title}</h2>`), `directory includes résumé project ${title}`);
     }
     assert.match(directoryHtml, /href="https:\/\/github\.com\/gokaybiz\/radphysbio(?:\?[^\"]*)?"/);
-    assert.match(ssrHtml, /href="https:\/\/github\.com\/gokaybiz\/radphysbio"/);
+    assert.match(ssrHtml, /href="https:\/\/github\.com\/gokaybiz\/radphysbio\?utm_source=gokay\.biz"/);
     const aboutSsr = await desktop.request.get(`${baseUrl}/about`);
     const aboutHtml = await aboutSsr.text();
     assert.match(aboutHtml, /Gökay Mehmet Biz/);
-    assert.match(aboutHtml, /href="https:\/\/github\.com\/gokaybiz"/);
+    assert.match(aboutHtml, /href="https:\/\/github\.com\/gokaybiz\?utm_source=gokay\.biz"/);
     assert.match(aboutHtml, /href="https:\/\/www\.linkedin\.com\/in\/gokaybiz\//);
     assert.match(aboutHtml, /href="mailto:gkymhmt@gmail\.com"/);
     assert.deepEqual(pageWarnings, [], `unexpected browser warning or error: ${pageWarnings.join(" | ")}`);

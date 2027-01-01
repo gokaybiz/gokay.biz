@@ -107,13 +107,12 @@ if (requestedPage.value !== (Number(route.query.page) || 1)) {
                             <i v-if="(post.writtenAt || post.createdAt) && post.readingTime" aria-hidden="true">/</i>
                             <span v-if="post.readingTime">{{ post.readingTime }} read</span>
                         </div>
-                        <h2><a v-if="post.url" :href="post.url" target="_blank" rel="noopener noreferrer">{{ post.title }}</a><NuxtLink v-else :to="post.path">{{ post.title }}</NuxtLink></h2>
+                        <h2><UtilLink :href="post.url || post.path">{{ post.title }}</UtilLink></h2>
                         <img v-if="post.thumbnail" class="post-list-thumbnail" :src="publicAsset(post.thumbnail, base)" :alt="post.thumbnailAlt || ''" />
                         <p>{{ post.description }}</p>
                         <p v-if="post.sourceLabel" class="source-label">{{ post.sourceLabel }}</p>
                         <span v-if="post.tags?.length" class="tags"><span v-for="tag in post.tags" :key="tag">#{{ tag }}</span></span>
-                        <a v-if="post.url" :href="post.url" class="read" target="_blank" rel="noopener noreferrer">{{ post.linkLabel || "Read the post →" }}</a>
-                        <NuxtLink v-else :to="post.path" class="read">{{ post.linkLabel || "Read the post →" }}</NuxtLink>
+                        <UtilLink :href="post.url || post.path" class="read">{{ post.linkLabel || "Read the post →" }}</UtilLink>
                     </article>
                     <hr v-if="isLastPage" />
                     <p v-if="isLastPage" class="endnote">That’s the whole archive so far. <svg class="mark mark-heart" viewBox="0 0 32 32" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M16.9 28.4Q1.5 18.3 2.6 11.4C3.9 2.9 12.6 3.9 16.3 11 22.1-2.2 32.1 5.3 29 13.9q-1 4.7-12.3 14.4" stroke-width="1.85"/><path d="M6.7 12.7q-.2-3.1 2.7-3.5M22.1 20.1l3.1-3.8" stroke-width="1.6"/></svg></p>
@@ -128,7 +127,7 @@ if (requestedPage.value !== (Number(route.query.page) || 1)) {
             </section>
             <aside class="rail archives" aria-label="Blog links">
                 <h2>Archive</h2>
-                <NuxtLink v-for="month in archiveMonths" :key="month.key" class="month" :to="month.path">{{ month.label }} <span>({{ month.count }})</span></NuxtLink>
+                <UtilLink v-for="month in archiveMonths" :key="month.key" class="month" :href="month.path">{{ month.label }} <span>({{ month.count }})</span></UtilLink>
                 <section class="blog-subscribe">
                     <h2>Subscribe</h2>
                     <a :href="`${base}blog/rss.xml`"><Icon name="ph:rss" aria-hidden="true" />RSS feed</a>

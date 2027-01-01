@@ -56,9 +56,9 @@ const linkLabel = (url: string) => url.replace(/^https?:\/\/(www\.)?/, "").repla
       </p>
     </header>
     <nav v-if="profile" class="cv-links" aria-label="Résumé contact">
-      <a :href="profile.website">{{ linkLabel(profile.website) }}</a>
-      <a :href="profile.github" target="_blank" rel="noopener noreferrer">{{ linkLabel(profile.github) }}</a>
-      <a :href="profile.linkedin" target="_blank" rel="noopener noreferrer">{{ linkLabel(profile.linkedin) }}</a>
+      <UtilLink :href="profile.website" :internal="!config.public.siteUrl">{{ linkLabel(profile.website) }}</UtilLink>
+      <UtilLink :href="profile.github">{{ linkLabel(profile.github) }}</UtilLink>
+      <UtilLink :href="profile.linkedin">{{ linkLabel(profile.linkedin) }}</UtilLink>
       <NuxtLink to="/contact">{{ linkLabel(profile.website) }}/contact</NuxtLink>
     </nav>
     <p v-if="projectError" role="alert">Selected work is temporarily unavailable.</p>
@@ -70,14 +70,14 @@ const linkLabel = (url: string) => url.replace(/^https?:\/\/(www\.)?/, "").repla
         <h3>{{ entry.title }} <time>{{ entry.dates }}</time></h3>
         <template v-if="entry.research.length">
           <p v-for="project in entry.research" :key="project.title">
-            <a v-if="project.url" :href="project.url">{{ project.title }}</a>
+            <UtilLink v-if="project.url" :href="project.url">{{ project.title }}</UtilLink>
             <strong v-else>{{ project.title }}</strong> · {{ project.description }}
           </p>
           <p v-if="entry.papers.length" class="cv-published">
             Co-authored papers&nbsp;
             <template v-for="(paper, index) in entry.papers" :key="paper.url">
               <span v-if="index"> · </span>
-              <a :href="paper.url">{{ paper.title }}<template v-if="paper.year"> ({{ paper.year }})</template></a>
+              <UtilLink :href="paper.url">{{ paper.title }}<template v-if="paper.year"> ({{ paper.year }})</template></UtilLink>
             </template>
           </p>
         </template>
@@ -88,13 +88,13 @@ const linkLabel = (url: string) => url.replace(/^https?:\/\/(www\.)?/, "").repla
     <section v-for="group in workGroups" :key="group.title" class="cv-section">
       <h2>{{ group.title }}</h2>
       <p v-for="project in group.projects" :key="project.title">
-        <a v-if="project.url" :href="project.url">{{ project.title }}</a>
+        <UtilLink v-if="project.url" :href="project.url">{{ project.title }}</UtilLink>
         <strong v-else>{{ project.title }}</strong> · {{ project.description }}
       </p>
       <p v-for="entry in group.entries" :key="entry.title">
         <strong>{{ entry.title }}</strong> · {{ entry.description }}
         <template v-for="(link, index) in entry.links" :key="link.url">
-          {{ index ? " and " : " " }}<a :href="link.url">{{ link.title }}</a>
+          {{ index ? " and " : " " }}<UtilLink :href="link.url">{{ link.title }}</UtilLink>
         </template><template v-if="entry.links?.length">.</template>
       </p>
     </section>

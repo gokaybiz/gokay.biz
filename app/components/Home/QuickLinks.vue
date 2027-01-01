@@ -1,5 +1,5 @@
 <script lang="ts" setup>
-import { useRoute } from "#imports";
+import { useRoute, useRuntimeConfig } from "#imports";
 import { ref } from "vue";
 import { useProfile } from "~/composables/useProfile";
 import badgeSvg from "~/assets/images/button-88.svg?raw";
@@ -14,6 +14,7 @@ defineProps<{ links: readonly NavigationLink[] }>();
 const route = useRoute();
 const profile = useProfile();
 const badgeWebsite = profile.value?.website;
+const siteUrl = useRuntimeConfig().public.siteUrl;
 const copied = ref(false);
 const fallback = ref(false);
 const textarea = ref<HTMLTextAreaElement | null>(null);
@@ -49,9 +50,9 @@ async function copyBadge() {
         </nav>
         <section v-if="badgeWebsite" class="badge-widget" aria-labelledby="badge-title">
             <h2 id="badge-title">Link to me</h2>
-            <a class="badge-preview" :href="badgeWebsite" aria-label="Gökay.biz site button">
+            <UtilLink class="badge-preview" :href="badgeWebsite" :internal="!siteUrl" aria-label="Gökay.biz site button">
                 <img :src="badgeUrl" width="88" height="31" alt="Gökay.biz" />
-            </a>
+            </UtilLink>
             <button type="button" class="badge-copy" aria-live="polite" @click="copyBadge">
                 {{ copied ? 'Copied!' : fallback ? 'Copy the selected HTML' : 'Copy HTML' }}
             </button>

@@ -110,8 +110,7 @@ const processedPosts = computed(() =>
         <article v-for="post in processedPosts" :key="post.path">
           <div class="entry">
             <img class="mark" src="/assets/marks/blog.svg" alt="" aria-hidden="true" />
-            <a v-if="post.url" :href="post.url" target="_blank" rel="noopener noreferrer">{{ post.title }}</a>
-            <NuxtLink v-else :to="post.path">{{ post.title }}</NuxtLink>
+            <UtilLink :href="post.url || post.path">{{ post.title }}</UtilLink>
             <time v-if="post.formattedDate" :datetime="post.createdAt || post.writtenAt">{{ post.formattedDate }} ago</time>
           </div>
           <p v-if="post.description">{{ post.description }}</p>

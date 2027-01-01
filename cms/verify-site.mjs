@@ -53,7 +53,9 @@ export async function verifySite(root, browser) {
     assert.ok(feed.includes('https://example.org/article'));
     assert.ok(feed.includes(`${origin}${base}blog/local-test`));
     assert.ok((await get('blog/netlify-functions.html')).includes('Revised — Göteborg'));
-    assert.ok((await get('blog.html')).includes('https://example.org/article'));
+    const externalPost = 'https://example.org/article?utm_source=gokay.biz';
+    assert.ok((await get('blog.html')).includes(`href="${externalPost}"`));
+    assert.ok((await get('index.html')).includes(`href="${externalPost}"`));
     assert.ok(files.includes('404.html'));
     const server = await preview(dist, base);
     const page = await browser.newPage();
@@ -66,6 +68,10 @@ export async function verifySite(root, browser) {
       });
       await page.goto(`${local}${base}blog/local-test`);
       assert.equal(await page.locator('link[rel=canonical]').getAttribute('href'), `${origin}${base}blog/local-test`);
+      // Without a configured origin the profile website is the site itself.
+      const badge = page.locator('a.badge-preview');
+      assert.equal(await badge.getAttribute('href'), base === '/' ? profile.website : profile.website + '&utm_source=gokay.biz');
+      assert.equal(await badge.getAttribute('target'), base === '/' ? null : '_blank');
       await page.getByRole('heading', { name: 'Draft heading' }).waitFor({ timeout: 5000 });
       assert.match(await page.locator('main .tags').innerText(), /Skärgård/);
       await page.locator('main pre').filter({ hasText: 'indented example' }).waitFor({ timeout: 5000 });
@@ -88,7 +94,7 @@ export async function verifySite(root, browser) {
           .evaluateAll(links => links.map(link => [link.getAttribute('href'), link.target]));
         const expected = number === 2
           ? [[base + 'blog/netlify-functions', ''], [base + 'blog/local-test', '']]
-          : [[base + 'blog/rss-check', ''], ['https://example.org/article', '_blank']];
+          : [[base + 'blog/rss-check', ''], [externalPost, '_blank']];
         assert.deepEqual(destinations, expected.flatMap(pair => [pair, pair]));
         assert.deepEqual(hydrationErrors, []);
       };
