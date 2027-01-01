@@ -18,6 +18,7 @@ const SKELETON_COUNT = 6;
 const dayjs = useDayjs();
 const { setPageSeo } = useSeo();
 const galleryState = ref<GalleryState>(initialGalleryState);
+const previewFailed = ref(false);
 const imageStates = ref<Record<string, ImageState>>({});
 const imageAttempts = ref<Record<string, number>>({});
 let nextImageAttempt = 0;
@@ -35,6 +36,7 @@ const sendImageMessage = (url: string, attempt: number, type: "load" | "error"):
 };
 const openModal = (photoUrl: string): void => {
     if (!photoUrls.value.has(photoUrl) || imageState(photoUrl).tag !== "loaded") return;
+    previewFailed.value = false;
     galleryState.value = transitionGallery(galleryState.value, { type: "open", photoUrl });
 };
 const closeModalHandler = (): void => {
@@ -114,7 +116,7 @@ setPageSeo({
                     <span class="frame-image">
                         <span v-if="imageState(img.photo_url).tag === 'pending'" class="photo-skeleton frame-loading" aria-hidden="true" />
                         <span v-else-if="imageState(img.photo_url).tag === 'failed'" class="photo-unavailable">Image unavailable</span>
-                        <NuxtImg
+                        <GalleryImage
                             :src="img.photo_url"
                             alt="Photography"
                             class="photo fade-in"
@@ -146,7 +148,9 @@ setPageSeo({
             @click.self="closeModalHandler"
         >
             <div class="photo-modal">
-                <NuxtImg :src="modalImageSrc" alt="Photography preview" class="photo-preview" />
+                <p v-if="previewFailed" role="status" class="preview-error">Image unavailable</p>
+                <GalleryImage v-else :key="modalImageSrc" :src="modalImageSrc" alt="Photography preview"
+                    class="photo-preview" @error="previewFailed = true" />
                 <button class="photo-modal-close" type="button" aria-label="Close photo preview" @click="closeModalHandler">×</button>
             </div>
         </div>
@@ -154,6 +158,10 @@ setPageSeo({
 </template>
 
 <style scoped>
+.preview-error {
+  padding: 2rem;
+}
+
 .fade-in {
   animation: fadeIn 0.4s ease-in-out;
 }

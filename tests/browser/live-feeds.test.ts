@@ -100,27 +100,37 @@ test("Home and Songs share a request, keep usable results on refresh, and revali
   assert.equal(requests, 5);
 }));
 
-test("refresh updates the gallery, retries failed images and releases a removed preview", options, () => withPage(async page => {
+test("transient image failures recover in place without reloading the gallery", options, () => withPage(async page => {
   let requests = 0;
   let failedImageRequests = 0;
   let reply = (route: Route) => route.fulfill({ json: [image("a"), image("b")] });
   await page.route("/api/photos", route => { requests++; return reply(route); });
   const png = await (await page.request.get(`${base}/icon.png`)).body();
   await page.route("https://img.vsco.co/*", route => {
-    if (route.request().url().endsWith("/b.jpg") && ++failedImageRequests === 1) return route.fulfill({ status: 403 });
+    if (route.request().url() === image("b").photo_url && ++failedImageRequests <= 2) {
+      return route.fulfill({
+        status: 403, contentType: "text/html", body: "Not an image",
+        headers: { "Cross-Origin-Resource-Policy": "same-origin", "Cache-Control": "no-store" },
+      });
+    }
     return route.fulfill({ contentType: "image/png", body: png });
   });
   await page.goto(`${base}/photos`);
-  await page.locator(".frame:enabled").waitFor();
-  await page.locator(".photo-unavailable").waitFor();
+  const first = await page.locator(".frame").first().locator("img").elementHandle();
+  const recovered = page.locator(".frame").nth(1);
+  await page.locator(".frame:enabled").nth(1).waitFor();
+  assert.ok(await recovered.locator("img").evaluate(img => img instanceof HTMLImageElement && img.naturalWidth > 0));
+  assert.equal(await recovered.locator("img").getAttribute("src"), image("b").photo_url);
+  assert.equal(failedImageRequests, 3);
+  assert.equal(requests, 1);
+  assert.ok(await first!.evaluate(node => node === document.querySelector(".frame img")));
   const button = refresh(page, "photos");
-  const first = await page.locator(".frame:enabled img").elementHandle();
   reply = route => route.fulfill({ json: [image("c"), image("a"), image("b"), image("a")] });
   await button.click();
   await page.locator(".frame:enabled").nth(2).waitFor();
   assert.equal(await page.locator(".frame").count(), 3);
   assert.equal(await page.locator(".exposures").textContent(), "03 frames");
-  assert.equal(failedImageRequests, 2);
+  assert.equal(failedImageRequests, 3);
   assert.ok(await first!.evaluate(node => node === document.querySelectorAll(".frame img")[1]));
   reply = route => route.fulfill({ headers: unavailable, json: [] });
   await button.click();
@@ -162,17 +172,18 @@ test("a saved VSCO list seeds a cold gallery but never replaces a live result", 
     const url = route.request().url();
     const count = (attempts.get(url) ?? 0) + 1;
     attempts.set(url, count);
-    return count === 1 ? route.fulfill({ status: 403 }) : route.fulfill({ contentType: "image/png", body: png });
+    return count <= 3 ? route.fulfill({ status: 403 }) : route.fulfill({ contentType: "image/png", body: png });
   });
   await page.goto(`${base}/photos`);
   const notice = page.getByText(/saved VSCO list/);
   const button = refresh(page, "photos");
   await notice.waitFor();
   await page.getByRole("button", { name: "Photo 1 unavailable" }).waitFor();
+  assert.equal(attempts.get(image("saved").photo_url), 3, "stop after two automatic retries");
   await button.click();
   await page.locator(".frame:enabled").waitFor();
   assert.equal(await page.locator(".frame img").getAttribute("src"), image("saved").photo_url);
-  assert.equal(attempts.get(image("saved").photo_url), 2);
+  assert.equal(attempts.get(image("saved").photo_url), 4);
 
   reply = route => route.fulfill({ json: [image("live")] });
   await button.click();
@@ -183,7 +194,7 @@ test("a saved VSCO list seeds a cold gallery but never replaces a live result", 
   await button.click();
   await page.locator(".feed-error").waitFor();
   await page.locator(".frame:enabled").click();
-  assert.equal(attempts.get(image("live").photo_url), 2, "retry the current image even if the list refresh failed");
+  assert.equal(attempts.get(image("live").photo_url), 4, "retry the current image even if the list refresh failed");
   const preview = page.getByRole("dialog");
   assert.equal(await preview.locator("img").getAttribute("src"), image("live").photo_url);
   await page.keyboard.press("Escape");
